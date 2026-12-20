@@ -464,6 +464,9 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  titles={v:t for t,v,*_ in found.get('Kariyer Kapısı',[])}
  for rss,(name,urls,method) in plans.items():
   exact=[v for v,(n,m) in metadata.items() if n==name and rss in m.get('links',set()) and source_domain(v)==source_domain(sources[name])]
+  if len(exact)>1 and method=='seed' and urls[0] in exact:
+   versions={(urlparse(u).netloc,urlparse(u).path,metadata[u][1]['start'],metadata[u][1]['end'],metadata[u][1]['clock'],metadata[u][1]['headline']) for u in exact}
+   if len(versions)==1:exact=urls
   selected=exact or (urls if method in ('seed','title') else [])
   if name and not selected and rss in titles:
    selected=[u for u,(n,meta) in metadata.items() if n==name and source_domain(u)==source_domain(sources[name]) and detail_match(titles[rss],meta,name)]
