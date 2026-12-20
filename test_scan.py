@@ -57,3 +57,28 @@ class Filters(unittest.TestCase):
   with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Personel alım ilanı',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
    r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR memur'))[0][0]
    self.assertFalse(r['verifiedDates'])
+
+class KariyerRssTests(unittest.TestCase):
+ def test_feed_central_and_duplicate(self):
+  good='<item><title>Üniversite 4/B alım</title><link>https://kariyerkapisi.gov.tr/IlanDetay?i=abc</link><category>Sözleşmeli Personel İlanları</category><pubDate>Sun, 20 Dec 2026 13:30:00 +0300</pubDate></item>'
+  central='<item><title>Memur Alım İlanı</title><link>https://kariyerkapisi.gov.tr/IlanDetay?i=def</link><category>Merkezi Yerleştirme (ÖSYM)</category></item>'
+  titlecentral='<item><title>KPSS-2026/2 tercih kılavuzu</title><link>https://kariyerkapisi.gov.tr/IlanDetay?i=ghi</link><category>B Grubu Memur</category></item>'
+  invalid='<item><title>Memur</title><link>https://example.com/IlanDetay?i=123</link></item>'
+  errors=[]
+  rows=list(scan.kariyer_rss(('<rss><channel>'+good+good+central+titlecentral+invalid+'</channel></rss>').encode(),errors))
+  self.assertEqual(rows,[('Üniversite 4/B alım','https://kariyerkapisi.gov.tr/IlanDetay?i=abc','','','')])
+  self.assertEqual(len(errors),1)
+ def test_empty_feed(self):
+  with self.assertRaises(ValueError):list(scan.kariyer_rss(b'<rss><channel/></rss>',[]))
+ def test_rss_only(self):
+  with patch('scan.get',return_value=b'<rss><channel><item><title>Job</title><link>https://kariyerkapisi.gov.tr/IlanDetay?i=abc</link></item></channel></rss>') as get:
+   name,status,found=scan.discover(('Kariyer Kapısı','https://kariyerkapisi.gov.tr/isealim'))
+   get.assert_called_once_with(scan.KARIYER_RSS)
+   self.assertEqual(status['count'],1)
+   self.assertEqual(status['url'],scan.KARIYER_RSS)
+
+ def test_blank_detail_not_readable(self):
+  from lxml import html
+  empty=html.fromstring('<html><head><title>Kariyer Kapısı</title></head><body><div id="div_AltIlan"></div>İlan Numarası Başvuru Başlangıç Başvuru Bitiş</body></html>')
+  with patch('scan.get',return_value=b'<html/>'),patch('scan.render',return_value=empty):
+   with self.assertRaisesRegex(ValueError,'ayrıntısı yüklenmedi'):scan.read('https://kariyerkapisi.gov.tr/IlanDetay?i=abc')

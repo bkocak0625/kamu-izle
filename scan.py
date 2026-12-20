@@ -2,9 +2,9 @@ import re,json,subprocess as sp,tempfile,os,hashlib,sys,threading
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
-from urllib.parse import urljoin,urlparse,quote,urlencode,urldefrag
+from urllib.parse import urljoin,urlparse,quote,urlencode,urldefrag,parse_qs
 from concurrent.futures import ThreadPoolExecutor
-from lxml import html
+from lxml import html, etree
 from documents import html_tables, office, pdf_tables
 from positions import candidates, ROLE
 from rules import norm,date,dates,publication,classify,candidate_title,SKIP,NONJOB,MONTHS,RECRUIT
@@ -42,8 +42,8 @@ def render(u):
    response=page.goto(u,wait_until='domcontentloaded',timeout=25000)
    if response and response.status>=400:raise ValueError('HTTP '+str(response.status))
    try:
-    if 'kariyerkapisi.gov.tr' in u and 'ilandetay' not in u.lower():
-     page.wait_for_selector('#pnlIlanlar a[href]',timeout=55000)
+    if 'kariyerkapisi.gov.tr' in u and 'ilandetay' in u.lower():
+     page.wait_for_function("document.title.trim() !== 'Kariyer Kapısı' && document.body.innerText.length > 250",timeout=14000)
     else:page.wait_for_load_state('networkidle',timeout=12000)
    except Exception:pass
    return doc(page.content().encode())
@@ -59,7 +59,11 @@ def read(u,depth=0):
  if b.startswith(b'PK'):
   body,tables=office(b);return body,0,tables
  a=doc(b)
- if 'kariyerkapisi.gov.tr' in u and 'ilandetay' in u.lower():a=render(u)
+ if urlparse(u).hostname=='kariyerkapisi.gov.tr' and 'ilandetay' in u.lower():
+  a=render(u)
+  kariyer_title=' '.join(a.xpath('//title/text()'))
+  if not kariyer_title.strip() or norm(kariyer_title)=='kariyer kapisi' or len(txt(a.xpath('//body')[0] if a.xpath('//body') else a))<250:
+   raise ValueError('RSS ilanı bulundu; Kariyer Kapısı ayrıntısı yüklenmedi')
  for n in a.xpath('//script|//style|//header|//footer|//nav'):n.drop_tree()
  main=a.xpath('//main|//article')
  body=max(main,key=lambda n:len(txt(n))) if main else a
@@ -94,8 +98,30 @@ def generic_links(a,u):
    pub=publication(title)
    if pub and pub<recent:continue
    if ok(v) and urldefrag(v)[0]!=urldefrag(u)[0]:yield title,v,'','',''
+KARIYER_RSS='https://kariyerkapisi.gov.tr/RSS'
+def kariyer_rss(raw,errors):
+ root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False))
+ if root.tag!='rss' or root.find('channel') is None:raise ValueError('Kariyer Kapısı RSS biçimi doğrulanamadı')
+ items=root.findall('./channel/item')
+ if not items:raise ValueError('Kariyer Kapısı RSS boş; kapsam doğrulanamadı')
+ seen=set()
+ for item in items:
+  title=(item.findtext('title') or '').strip()
+  category=norm(item.findtext('category') or '')
+  if re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)+' '+category):continue
+  url=(item.findtext('link') or '').strip()
+  p=urlparse(url)
+  if not title or p.scheme!='https' or p.hostname!='kariyerkapisi.gov.tr' or p.path.lower()!='/ilandetay' or not parse_qs(p.query).get('i'):
+   errors.append('Geçersiz RSS ilan kaydı');continue
+  if url in seen:continue
+  seen.add(url)
+  # pubDate is publication metadata, never an application date.
+  yield title,url,'','',''
 def links(name,u,errors):
  # A blocked HTTP request is reported; no attempt to evade server access controls.
+ if name=='Kariyer Kapısı':
+  yield from kariyer_rss(get(KARIYER_RSS),errors)
+  return
  a=doc(get(u))
  if name=='SBB':
   listing=a.xpath('//*[@id="nav2"]//a[@href]')
@@ -121,19 +147,6 @@ def links(name,u,errors):
     if len(td)<2:errors.append('satır');continue
     title=txt(td[1])+' · '+txt(td[0]).split('(')[0].strip()
     yield title,urljoin(v,l.get('data-file-url')),city,'',date(txt(td[0]))
- elif name=='Kariyer Kapısı':
-  a=render(u)
-  anchors=a.xpath('//*[@id="pnlIlanlar"]//a[@href]')
-  if not anchors:raise ValueError('Aktif ilan listesi okunamadı')
-  seen=set()
-  for link in anchors:
-   href=link.get('href');v=urljoin(u,href)
-   if v in seen or not ok(v):continue
-   seen.add(v)
-   parent=link.getparent().getparent()
-   title=txt(parent)
-   if candidate_title(title):yield title,v,'','',''
-  if a.xpath('//a[contains(@href,"Page") or contains(@href,"page=")]'):errors.append('sayfalama kontrolü')
  elif name.startswith('Resmî Gazete'):
   # The official index links to separate documents with institution names only.
   rows=a.xpath('//a[contains(translate(@href,"PDF","pdf"),".pdf")]')
@@ -204,6 +217,7 @@ def inspect(item):
 
 def discover(pair):
  name,u=pair;errors=[];found=[]
+ if name=='Kariyer Kapısı':u=KARIYER_RSS
  try:
   found=list(links(name,u,errors))
   err='; '.join(errors[:3])+(' (+'+str(len(errors)-3)+')' if len(errors)>3 else '') if errors else ''
