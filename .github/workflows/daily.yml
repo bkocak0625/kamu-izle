@@ -1,6 +1,16 @@
 name: Günlük ilan taraması
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scan.py
+      - rules.py
+      - sources.json
+      - provinces.json
+      - test_scan.py
+      - docs/index.html
+      - .github/workflows/daily.yml
   schedule:
     - cron: '37 4 * * *'
 permissions:
@@ -11,7 +21,7 @@ concurrency: kamu-tarama
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 85
     environment: github-pages
     steps:
       - uses: actions/checkout@v4
