@@ -9,35 +9,42 @@ permissions:
 jobs:
   rss:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 7
     steps:
-      - name: RSS ve ilan detay testi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium --only-shell
+      - name: RSS ve dinamik ilan detay testi
         run: |
           python3 -u - <<'PY'
-          import urllib.request
-          import xml.etree.ElementTree as ET
-          from collections import Counter
+          import urllib.request, xml.etree.ElementTree as ET
+          from playwright.sync_api import sync_playwright
           from urllib.parse import urlsplit
-          import re
-          def fetch(url):
-              req = urllib.request.Request(url, headers={"User-Agent":"KamuIzle-RSS-test/1.0"})
-              with urllib.request.urlopen(req, timeout=35) as resp:
-                  print("HTTP", resp.status, "type", resp.headers.get("Content-Type"), "url", resp.url)
-                  return resp.read(5_000_000)
-          raw = fetch("https://kariyerkapisi.gov.tr/RSS")
-          print("RSS bytes:", len(raw))
-          root = ET.fromstring(raw)
-          assert root.tag == "rss", f"Unexpected XML root: {root.tag}"
-          items = root.findall("./channel/item")
-          print("RSS items:", len(items))
-          print("Categories:", Counter(item.findtext("category") for item in items))
-          assert items, "Empty feed; not verified"
-          links = [item.findtext("link", "") for item in items]
-          link = next((x for x in links if urlsplit(x).hostname == "kariyerkapisi.gov.tr" and "/IlanDetay" in urlsplit(x).path), None)
-          assert link, "No official detail link"
-          print("Example detail:", link)
-          html = fetch(link).decode("utf-8", errors="replace")
-          print("HTML chars:", len(html))
-          print("Detail markers:", {x: x.lower() in html.lower() for x in ["div_AltIlan", "KPSS", "href_BasvuruLinki"]})
-          print("RSS confirmed; dynamic detail needs independent inspection.")
+          req = urllib.request.Request("https://kariyerkapisi.gov.tr/RSS", headers={"User-Agent":"KamuIzle-RSS-test/1.0"})
+          with urllib.request.urlopen(req,timeout=35) as r: root=ET.fromstring(r.read())
+          items=root.findall("./channel/item")
+          print("RSS count",len(items))
+          item=next(i for i in items if "ALANYA ALAADD" in i.findtext("title","").upper())
+          link=item.findtext("link")
+          assert urlsplit(link).hostname=="kariyerkapisi.gov.tr"
+          with sync_playwright() as pw:
+              br=pw.chromium.launch(args=["--no-sandbox"])
+              page=br.new_page()
+              page.goto(link,wait_until="domcontentloaded",timeout=35000)
+              page.wait_for_selector("#div_AltIlan button", timeout=45000)
+              print("Detail link:",link)
+              print("Alt ilan count:",page.locator("#div_AltIlan button").count())
+              print("Sidebar:",page.locator("#href_BasvuruLinki").get_attribute("href"))
+              print("First 1800 chars of general conditions:",page.locator("body").inner_text()[:1800])
+              for b in page.locator("#div_AltIlan button").all():
+                  print("Position:",b.inner_text())
+                  print("Button HTML:",b.evaluate("(e)=>e.outerHTML")[:1500])
+                  if "BR01" in b.inner_text() or "BR02" in b.inner_text():
+                      b.click()
+                      print("Position structure:",b.evaluate("(e)=>e.parentElement.parentElement.outerHTML")[:9000])
+              print("All tests completed")
+              br.close()
           PY
