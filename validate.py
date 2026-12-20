@@ -1,0 +1,28 @@
+"""Validate a recently prepared live snapshot or request a fresh crawl."""
+import json,sys,os
+from pathlib import Path
+from datetime import datetime, timedelta
+from scan import active_window,ok,source_domain,ZoneInfo
+
+def verify():
+ raw=Path('docs/data.js').read_text()
+ if not raw.startswith('window.DATA='):raise ValueError('Beklenmeyen veri biçimi')
+ data=json.loads(raw[12:])
+ t=datetime.fromisoformat(data['generated'])
+ now=datetime.now(ZoneInfo('Europe/Istanbul'))
+ if data['version']!=5 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
+ if not 0<data['readable']<=data['inspected']:raise ValueError('Okunan belge yok')
+ sources=data['sources'];seen=set()
+ for r in data['rows']+data['notices']:
+  if not r['verifiedDates'] or active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])!='active':raise ValueError('Geçersiz tarih')
+  if r['id'] in seen:raise ValueError('Tekrarlı kayıt')
+  seen.add(r['id'])
+  if not ok(r['url']) or any(r.get(k) and not ok(r[k]) for k in ('apply','kariyer','document')):raise ValueError('Resmî bağlantı eksik')
+  if r.get('kariyer') and source_domain(sources[r['source']]['url'])!=source_domain(r['url']):raise ValueError('Kurum adı ve duyuru alan adı farklı')
+ print('Okunan belge:',data['readable'],'Kadro:',len(data['rows']),'Diğer açık ilan:',len(data['notices']))
+if __name__=='__main__':
+ if '--check' in sys.argv:
+  try:verify();ready='true'
+  except Exception as e:print(e);ready='false'
+  with open(os.environ['GITHUB_OUTPUT'],'a') as f:print('ready='+ready,file=f)
+ else:verify()
