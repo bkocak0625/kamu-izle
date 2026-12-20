@@ -4,12 +4,17 @@ from rules import D, date, norm, dates as legacy
 from datetime import datetime
 
 TIME=r'(?:[01]?\d|2[0-3])[:.]\d{2}(?![.\d])'
-LABEL=r'(?:\bbasvuru(?:lar(?:i|in|inin)?|nun)?\b|\bmuracaat(?:lar|i)?\b)'
+LABEL=r'(?:\bbasvuru(?:lar(?:i|in|inin|ini)?|nun)?\b|\bmuracaat(?:lar|i)?\b)'
 END=r'(?:son basvuru(?: tarihi)?|basvuru (?:bitis|son) tarihi|basvuru bitis|muracaat bitis tarihi|son muracaat tarihi)'
 START=r'(?:ilk basvuru tarihi|basvuru (?:baslangic|baslayis)(?: tarihi)?|basvurularin baslayacagi tarih)'
 DAYS=r'\b(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?: gunu)?\b'
 STOP=r'\b(?:yazili sinav|sozlu sinav|mulakat|kura cekim|sonuc aciklama|basvuru sonuc|sinav (?:yeri|tarihi)|ilan tarihi|evrak teslim|belge teslim|gorusme tarihi|mukerrer)\b'
 def time_after(s):
+ s=s.lstrip(', ')
+ s=re.sub(r'^\s*tarihleri arasinda\s*(?:son gun\s*)?(?=saat)', '',s)
+ full=re.match(r'^\s*saat\s*:?\s*((?:[01]?\d|2[0-3])[:.]\d{2}[:.]\d{2})',s)
+ if full:return full[1].replace('.',':').zfill(8)
+ s=re.sub(r'^(\s*saat\s*:?\s*\d{1,2}[:.]\d{2})[:.]\d{2}\b',r'\1',s)
  m=re.match(r"\s*(?:tarih(?:i|inde|inden)?\s*)?[( ]*(?:saat(?:i)?\s*[:]?\s*)?[( ]*("+TIME+r")",s)
  return m[1].replace('.',':').zfill(5) if m else ''
 def period(body):
@@ -33,6 +38,7 @@ def period(body):
   if re.search(r'(?:dogum|yasi|kpss|kararname|sayili|kanunu|resmi gazete|tarihli ve)',before):continue
   if len(ds)>=2:
    y=ds[1];gap=seg[x.end():y.start()]
+   gap=re.sub(r'\(baslangi[csg]\)','',gap)
    if len(gap)<102 and re.fullmatch(r"[\s(),.:/0-9'\-]*(?:(?:tarih(?:inde|i|inden|leri)?|saat|da|de|ta|te|dan|den|tan|ten|itibaren|itibariyla|baslayip|baslayacak|baslar|olup|baslayarak|ile|ve|arasinda|ila|basvuru|bitis|son|tarihine|kadar|baslayacaktir)[\s(),.:/0-9'\-]*)+",gap) or re.fullmatch(r'\s*(?:-|/|ile|ve)\s*',gap):
     if re.search(r'-|\b(?:ile|ve|ila|baslayip|baslayacak|baslayarak|itibaren|bitis|son|tarihinden)\b|\bden\b|\bdan\b',gap):
      add(date(x[0]),date(y[0]),time_after(gap),time_after(seg[y.end():]))
@@ -60,6 +66,12 @@ def period(body):
   if not f and a and b:add(a,b,'',c)
  a=next(iter(starts)) if len(starts)==1 else ''
  b=next(iter(ends)) if len(ends)==1 else ''
+ if a and b:
+  for m in re.finditer(D,s):
+   # Also read explicit closing clocks for ranges found via the legacy date format.
+   if date(m[0])==b and re.search(r'tarihleri arasinda\s*(?:son gun\s*)?saat',s[m.end():m.end()+55]):
+    clock=time_after(s[m.end():])
+    if clock:closing.add(clock)
  conflict=any(len(v)>1 for v in (starts,ends,opening,closing)) or bool(a and b and a>b)
  return a,b,next(iter(closing),''),conflict,next(iter(opening),'')
 def dates(body):
