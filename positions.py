@@ -2,7 +2,7 @@
 import re
 from decimal import Decimal
 from rules import norm, PDR, GENERAL, SKIP, NONJOB, RECRUIT
-ROLE=r'aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani|psikolojik danisman(?:lik)?|rehber ogretmen|psikolog|yurt yonetim personeli|buro personeli|buro memuru|buro elemani|buro gorevlisi|buro iscisi|veri hazirlama ve kontrol isletmeni|vhki|bilgisayar isletmeni|zabit kati[bp]i|idari personel|idari gorevli|ofis personeli|ofis elemani|sekreter|(?:ambar |vezne |tahsilat )?memur'
+ROLE=r'destek personeli \(buro gorevlisi\)|destek personeli \(buro personeli\)|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani|psikolojik danisman(?:lik)?|rehber ogretmen|psikolog|yurt yonetim personeli|buro personeli|buro memuru|buro elemani|buro gorevlisi|buro iscisi|veri hazirlama ve kontrol isletmeni|vhki|bilgisayar isletmeni|zabit kati[bp]i|idari personel|idari gorevli|ofis personeli|ofis elemani|sekreter|(?:ambar |vezne |tahsilat )?memur'
 OTHER=r'(?:zabita|itfaiye|infaz ve koruma|uzman(?: yardimcisi)?|muhendis|tekniker|teknisyen|hemsire|doktor|akademik personel|ogretim uyesi|arastirma gorevlisi|profesor|docent|guvenlik gorevlisi|destek personeli|sofor|asci|temizlik personeli)'
 ROLEFULL=re.compile(r'^(?:'+ROLE+r')(?:\s*\([^)]*\))*(?:\s+(?:kadin|erkek|kadin/erkek|erkek/kadin))?$')
 DEGREE=r'(?:mezun|diploma|lisans|universite|yuksekogretim|\b4001\b)'
@@ -21,6 +21,7 @@ def degree_kind(criteria):
  # Exclude associate/high-school requirements before broad patterns.
  if re.search(r'\bon\s*lisans\b|ortaogretim|\blise\b',s) and not re.search(GENERAL,s):return ''
  if re.search(GENERAL,s):
+  if re.search(r'en az ortaogretim|en az lise|en az on lisans',s):return ''
   if re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
   return 'İdari'
  # Generic bare "lisans mezunu" only when it is an entire qualification clause.
@@ -39,6 +40,13 @@ def score_info(s,common='',exam_year='2026'):
  no=bool(re.search(r'kpss(?:\s+puan[i]?|\s+sarti)?\s+(?:aranma[zy]|istenme[zy]|zorunlu degil)',n))
  if exam_year and years and exam_year not in years and not no:return None
  if no and not pairs:return ('KPSS aranmıyor',{},[])
+ if not pairs:
+  types=set(re.findall(r'\bp\s*([123])\b',n))
+  vals=set(re.findall(r'(?:en az|asgari|taban)\s*(\d{2,3}(?:[.,]\d+)?)\s*(?:puan|\))',n))
+  vals.update(re.findall(r'(?:en az|asgari|taban)\s*[a-z ]{3,25}\s*\((\d{2,3}(?:[.,]\d+)?)\)\s*puan',n))
+  if len(types)==1 and len(vals)==1:
+   v=next(iter(vals)).replace(',','.')
+   if Decimal(v)<=100:pairs.add((next(iter(types)),v))
  if not pairs:return ('KPSS şartı belirsiz',{},['KPSS yılı / türü / eşik doğrulanmalı'])
  score=', '.join('P'+k+' ≥ '+v.replace('.',',') for k,v in sorted(pairs))
  if years:score+=' · '+ '/'.join(sorted(years))
@@ -64,6 +72,7 @@ def header_map(row):
  for i,c in enumerate(row):
   n=norm(c)
   if re.search(r'\bunvan[i]?\b|pozisyon adi|meslek adi|kadro adi|^pozisyon$',n):m['role']=i
+  elif re.search(r'ogrenim durumu|mezuniyet durumu|egitim durumu|ogrenim dali',n):m['degree']=i
   elif re.search(r'aranan|aranilan|nitelik(?:ler|leri|igi)?|ozel sart|mezuniyet sart|basvuru sart',n):m['criteria']=i
   elif re.search(r'\badet\b|kontenjan|kadro sayisi|pozisyon sayisi|adedi',n):m['quota']=i
   elif re.search(r'\bkod[u]?\b|ilan no|sira no|basvuru no',n):m['code']=i
@@ -85,7 +94,7 @@ def candidates(title,body,tables):
    get=lambda k:row[h[k]] if k in h and h[k]<len(row) else ''
    role=get('role')
    if not role_name(role):continue
-   criteria=get('criteria') or ' ; '.join(row[i] for i in range(len(row)) if i!=h['role'])
+   criteria=(get('degree')+' ; '+get('criteria')).strip(' ;') or ' ; '.join(row[i] for i in range(len(row)) if i!=h['role'])
    if not re.search(DEGREE,norm(criteria)):continue
    criteria+=' ; '+' '.join(row[i] for i in h.get('score',[]) if i<len(row))+' ; '+get('gender')
    rec=classify_position(role,criteria,title+' '+body)
@@ -116,3 +125,4 @@ def candidates(title,body,tables):
    rec=classify_position(m[1],body,title)
    if rec:rec['checks'].append('Metin ayrıştırması: kadro şartlarını doğrula');results.append((rec,'','','',body))
  return results
+
