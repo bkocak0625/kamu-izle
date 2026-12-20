@@ -11,6 +11,7 @@ on:
       - benchmarks.json
       - test_positions.py
       - sources.json
+      - rss_routes.json
       - provinces.json
       - test_scan.py
       - docs/index.html
@@ -50,3 +51,4 @@ jobs:
         with:
           path: docs
       - uses: actions/deploy-pages@v4
+
