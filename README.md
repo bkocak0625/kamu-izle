@@ -28,3 +28,12 @@ Yerel test: Python 3.12, pip install lxml playwright, python -m unittest. Canlı
 - Kariyer Kapısı liste bağlantıları beklenir, ayrı ayrıntı sayfalarına gidilir. Okunamayan belgeler ve ekler Actions günlüğünde ve kaynak durumunda raporlanır. PDF çizgili tablo çıkarımı en fazla 30 sayfa, ek sayısı 12, eski taranmış PDF OCR ilk 8 sayfayla sınırlıdır. Bütün Türkiye kaynaklarının ve düzeltme ilanlarının eksiksiz bulunması garanti edilmez.
 - benchmarks.json: resmî ilanlardan ayrıntıları kısaltılarak elde edilmiş 57 tarihsel kadro örneği (6 bölüm/unvan eşleşmesi, 51 kapsam dışı). Bu test yalnızca unvan ve mezuniyet kapsamını ölçer; geçmiş puan yılları, yaş, belge, başvuru tarihi ve canlı erişim performansı ölçümden ayrıdır. 57/57 örnek bu ölçütte geçti; çoğunluk negatif örnek olduğundan genel doğruluk oranı olarak yorumlanmamalıdır.
 - 31 yerel otomatik test. GitHub Actions yeni sürümü canlıda tarar ve yayımlar; canlı sonuç ayrıca denetlenmelidir.
+
+
+## V4 — yalnızca başvurusu açık ilanlar
+
+- Kariyer Kapısı RSS sadece keşif kaynağıdır. Kurumun kendi resmî alanındaki ilanı veya doğrulanmış kurum sayfasına ait resmî ekleri incelenir. Kurum merkezinden görev yeri tahmini yapılmaz.
+- rss_routes.json içindeki ilan kimliğine özel bağlantılar yalnızca o RSS kaydına uygulanır; yeni kayıtlar kurum adı, başlık ve açık ilan bağlantılarıyla eşleştirilir. Genel başlık tek başına yeterli değildir. Kurum veya ilgili metin bulunamazsa kapsama uyarısı verilir.
+- Başlangıç ve bitiş tarihi asıl metinde doğrulanmalı; gelecekte başlayacak, süresi geçmiş, çelişkili veya tarihsiz kayıtlar yayınlanmaz. Son başvuru gününde kapanış saati bilinmiyorsa kayıt gösterilmez. Eski kayıtlar taşınmaz. Kalan açık ilanlar tarayıcıda da kontrol edilir.
+- Mevzuat ve genel atama işlemleri sayfaları elenir. İptal/düzeltme işaretleri mümkün olduğunda aynı kaynaktan kontrol edilir; çözülemeyen değişiklikler eşleşen ilanı listeden çıkarır. Kaynak hataları ve RSS doğrulama sayıları tarama durumunda yer alır. Bu sistem eksiksizlik garantisi vermez.
+- Puan ve kişisel ek şartlar tarayıcının yerel profilinde değerlendirilir. Başvuru yapılmaz.
