@@ -1,0 +1,40 @@
+name: Kamu kaynak ornekleme
+on:
+  push:
+    branches: [v5-acik-ilanlar]
+    paths: ['.github/workflows/sample.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils tesseract-ocr-tur tesseract-ocr
+          pip install lxml
+          python -u - <<'PY'
+          import scan as s,re,json
+          from concurrent.futures import ThreadPoolExecutor
+          sources=json.load(open('sources.json'))
+          def check(i):
+           title,url,*_=i
+           try:
+            raw=s.get(url)
+            t=s.pdf(raw) if raw.startswith(b'%PDF') else s.txt(s.doc(raw))
+            n=s.norm(t)
+            roles=list(set(re.findall(r"\b(?:buro [a-z]+|idari [a-z]+|psik[a-z]+|danisman|rehber[a-z]*|pdr|sekreter|veri hazirlama|ofis [a-z]+|memur|bilgisayar isletmeni|cagri [a-z]+|sosyal [a-z]+|egitmen|sosyal calismaci|insan kaynaklari|halkla iliskiler)\b",n)))
+            if roles: print("CHECK",json.dumps([title[:110],url,roles,s.dates(t),len(t)],ensure_ascii=False))
+           except Exception as e:print("ERR",url,str(e)[:70])
+          with ThreadPoolExecutor(4) as pool:
+           for name in ["İŞKUR işçi","İŞKUR memur"]:
+            found=s.discover((name,sources[name]))[2]
+            print("COUNT",name,len(found))
+            list(pool.map(check,found))
+          PY
+        env:
+          OMP_THREAD_LIMIT: '1'
