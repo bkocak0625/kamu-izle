@@ -2,7 +2,7 @@
 import re
 from decimal import Decimal
 from rules import norm, PDR, GENERAL, SKIP, NONJOB, RECRUIT
-ROLE=r'destek personeli \(buro gorevlisi\)|destek personeli \(buro personeli\)|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani|psikolojik danisman(?:lik)?|rehber ogretmen|psikolog|yurt yonetim personeli|buro personeli|buro memuru|buro elemani|buro gorevlisi|buro iscisi|veri hazirlama ve kontrol isletmeni|vhki|bilgisayar isletmeni|zabit kati[bp]i|idari personel|idari gorevli|ofis personeli|ofis elemani|sekreter|(?:ambar |vezne |tahsilat )?memur'
+ROLE=r'buro ve saha destek iscisi|egitmen|koordinator|rehberlik uzmani|destek personeli \(buro gorevlisi\)|destek personeli \(buro personeli\)|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani|psikolojik danisman(?:lik)?|rehber ogretmen|psikolog|yurt yonetim personeli|buro personeli|buro memuru|buro elemani|buro gorevlisi|buro iscisi|veri hazirlama ve kontrol isletmeni|vhki|bilgisayar isletmeni|zabit kati[bp]i|idari personel|idari gorevli|ofis personeli|ofis elemani|sekreter|(?:ambar |vezne |tahsilat )?memur'
 OTHER=r'(?:zabita|itfaiye|infaz ve koruma|uzman(?: yardimcisi)?|muhendis|tekniker|teknisyen|hemsire|doktor|akademik personel|ogretim uyesi|arastirma gorevlisi|profesor|docent|guvenlik gorevlisi|destek personeli|sofor|asci|temizlik personeli)'
 ROLEFULL=re.compile(r'^(?:'+ROLE+r')(?:\s*\([^)]*\))*(?:\s+(?:kadin|erkek|kadin/erkek|erkek/kadin))?$')
 DEGREE=r'(?:mezun|diploma|lisans|universite|yuksekogretim|\b4001\b)'
@@ -16,11 +16,12 @@ def degree_kind(criteria):
  # PDR must occur in the degree requirement itself, not a task description.
  for clause in re.split(r'[;\n•]|\.(?=\s+[a-z])',criteria):
   n=norm(clause)
-  if re.search(PDR,n) and re.search(r'mezun|lisans program|lisans bolum',n) and not re.search(r'\byuksek lisans\b|\bdoktora\b',n):
+  if re.search(r'psikolojik danismanlik ve rehberlik|rehberlik ve psikolojik danismanlik|\bpdr\b|egitimde psikolojik hizmetler|rehberlik ve psikolojik danisma\b',n) and re.search(r'mezun|lisans program|lisans bolum',n) and not re.search(r'\byuksek lisans\b|\bdoktora\b',n):
    return 'PDR'
  # Exclude associate/high-school requirements before broad patterns.
  if re.search(r'\bon\s*lisans\b|ortaogretim|\blise\b',s) and not re.search(GENERAL,s):return ''
  if re.search(GENERAL,s):
+  if re.search(r'herhangi bir lisans(?: programindan)? (?:mezunu |mezun )?(?:olmamak|olmayan)|lisans mezuniyeti bulunmamak|\bon\s*lisans programlarindan herhangi',s):return ''
   if re.search(r'en az ortaogretim|en az lise|en az on lisans',s):return ''
   if re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
   return 'İdari'
@@ -47,6 +48,7 @@ def score_info(s,common='',exam_year='2026'):
   if len(types)==1 and len(vals)==1:
    v=next(iter(vals)).replace(',','.')
    if Decimal(v)<=100:pairs.add((next(iter(types)),v))
+ if not pairs and re.search(r'\bp\s*(?:93|94)\b',n) and not re.search(r'\bp\s*[123]\b',n):return None
  if not pairs:return ('KPSS şartı belirsiz',{},['KPSS yılı / türü / eşik doğrulanmalı'])
  score=', '.join('P'+k+' ≥ '+v.replace('.',',') for k,v in sorted(pairs))
  if years:score+=' · '+ '/'.join(sorted(years))
@@ -55,7 +57,7 @@ def score_info(s,common='',exam_year='2026'):
 def classify_position(role,criteria,common='',exam_year='2026'):
  r=role_name(role); kind=degree_kind(criteria)
  if not r or not kind:return None
- if kind=='İdari' and re.search(r'psikolog|psikolojik danisman|rehber ogretmen|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani',r):return None
+ if kind=='İdari' and re.search(r'egitmen|koordinator|rehberlik uzmani|psikolog|psikolojik danisman|rehber ogretmen|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani',r):return None
  # PDR degree may qualify for a listed administrative role as well.
  info=score_info(criteria,common,exam_year)
  if info is None:return None
@@ -71,7 +73,8 @@ def header_map(row):
  m={}
  for i,c in enumerate(row):
   n=norm(c)
-  if re.search(r'\bunvan[i]?\b|pozisyon adi|meslek adi|kadro adi|^pozisyon$',n):m['role']=i
+  if re.search(r'(?:pozisyon|unvan|kadro|ilan) kodu',n):m['code']=i
+  elif re.search(r'\bunvan[i]?\b|pozisyon adi|meslek adi|kadro adi|^pozisyon$',n):m['role']=i
   elif re.search(r'ogrenim durumu|mezuniyet durumu|egitim durumu|ogrenim dali',n):m['degree']=i
   elif re.search(r'aranan|aranilan|nitelik(?:ler|leri|igi)?|ozel sart|mezuniyet sart|basvuru sart',n):m['criteria']=i
   elif re.search(r'\badet\b|kontenjan|kadro sayisi|pozisyon sayisi|adedi',n):m['quota']=i
@@ -82,14 +85,14 @@ def header_map(row):
  return m
 def candidates(title,body,tables):
  header=norm(title+' '+body[:600])
- if re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|ogretim uyesi alim|ogretim elemani alim|akademik personel alim',header) or re.search(NONJOB,norm(title)):return []
+ if re.search(r'sosyal yardimlasma|\bsydv\b|merkezi yerlestirme|kpss[- ]?20\d\d/\d|ogretim uyesi alim|ogretim elemani alim|akademik personel alim',header) or re.search(NONJOB,norm(title)):return []
  results=[]; had_table=False
  for table in tables:
   h={}
   for row in table:
    row=[str(c or '').replace('\n',' ').strip() for c in row]
    proposed=header_map(row)
-   if 'role' in proposed and 'criteria' in proposed:h=proposed;had_table=True;continue
+   if 'role' in proposed and ('criteria' in proposed or 'degree' in proposed):h=proposed;had_table=True;continue
    if not h:continue
    get=lambda k:row[h[k]] if k in h and h[k]<len(row) else ''
    role=get('role')
@@ -100,17 +103,35 @@ def candidates(title,body,tables):
    rec=classify_position(role,criteria,title+' '+body)
    if rec:results.append((rec,get('code'),get('quota'),get('loc'),criteria))
  if had_table:return results
+ # Each İŞKUR form owns its job title, quota and qualifications.
+ forms=re.split(r'(?im)^\s*[^a-zA-Z\n]{0,4}Meslek\s+(?:Ad[ıiu]|Unvan[ıi])\s*[:\-]\s*',body)
+ if len(forms)>1:
+  for form in forms[1:]:
+   first=form.splitlines()[0] if form else ''
+   role=re.split(r'(?i)\s*(?:açık|acik|agik)\s+(?:iş|is)|\s{3,}|\|',first)[0].strip(' _-')
+   if not role_name(role):continue
+   qm=re.search(r'(?:acik|agik) is sayisi\s*:?\s*(\d+)',norm(form[:300]))
+   qm=qm[1] if qm else ''
+   # No contact information is included in a public excerpt.
+   criteria=re.split(r'(?i)MÜRACAAT KOŞULLARI|ARANAN NİTELİKLER|BAŞVURU ŞARTLARI',form)[-1]
+   criteria=re.split(r'(?i)BAŞVURU İÇİN GEREKLİ|İSTENİLEN BELGELER|İLETİŞİM',criteria)[0]
+   rec=classify_position(role,criteria,title)
+   if rec:
+    rec['excerpt']=' '.join(line.strip() for line in criteria.splitlines() if re.search(r'mezun|lisans|kpss|sertifika|tecrube|ikamet',norm(line)))[:320]
+    rec['checks'].append('İŞKUR formundaki çalışma yeri ve başvuru usulü')
+    results.append((rec,'',qm,'',form))
+  return results
  # Unstructured listing: find a positive role only as an explicit line/heading or title,
  # not from legal text/signatures. Read the adjacent qualifications, stop at other roles.
  lines=body.splitlines()
- heading=re.compile(r'^\s*(?:[\w.-]{1,16}\s*[-–:.]\s*)?(?P<role>'+ROLE+r')(?:\s*\([^)]*\))?(?:\s*[:–-]\s*|\s{2,}|\s*$)',re.I)
+ heading=re.compile(r'^\s*(?:[\w.-]{1,16}\s*[-–:.)]\s*)?(?P<role>'+ROLE+r')(?:\s*\([^)]*\))?(?:\s*[:–-]\s*|\s+pozisyonu icin|\s{2,}|\s*$)',re.I)
  role_lead=re.compile(r'^(?:'+ROLE+r'|'+OTHER+r')\b')
  for i,line in enumerate(lines):
   n=norm(line); m=heading.match(n)
   if not m:continue
   role=m['role']; parts=[line]
   for l in lines[i+1:i+16]:
-   if role_lead.match(norm(l)) or re.search(r'^(?:genel sartlar|basvuru tarihleri|basvuru sekli|istenilen belgeler)',norm(l)):break
+   if role_lead.match(re.sub(r'^\d+[).:-]\s*','',norm(l))) or re.search(r'^(?:genel sartlar|basvuru tarihleri|basvuru sekli|istenilen belgeler)',norm(l)):break
    parts.append(l)
   criteria=' ; '.join(parts)
   rec=classify_position(role,criteria,title+' '+body)
