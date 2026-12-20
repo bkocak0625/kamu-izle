@@ -1,2 +1,17 @@
-# kamu-izle
-Kamu personel ilan takip sistemi
+# Kamuİzle — ilk sürüm
+
+Günlük tarama, kişisel puan karşılaştırması ve telefonda ilan incelemesi. ChatGPT, OpenAI API, e-posta veya Telegram bağlantısı kullanmaz.
+
+## İlk kurulum
+1. https://github.com/signup üzerinden hesap açıp e-postanı doğrula. https://github.com/new üzerinden kamu-izle adlı boş bir Public depo oluştur. Bu seçenek kaynak kodunu ve başlıklar, kısa metinler, bağlantılar dahil tarama verilerini herkese açar. Kişisel JSON, sonuç belgesi veya şifreyi depoya koyma. Herkese açık yayın istemiyorsan bu yöntemi kullanma.
+2. Bilgisayarda ZIP’i çıkar. GitHub web sayfasında “uploading an existing file” üzerinden scan.py, sources.json, test_scan.py, README.md ve docs klasörünü köke sürükle ve Commit changes ile kaydet. ZIP’i olduğu gibi yükleme.
+3. Gizli klasör için Add file → Create new file. Dosya adı olarak .github/workflows/daily.yml yaz. ZIP’teki Kurulum.txt içeriğinin tamamını yapıştır, Commit changes seç. Git ile yüklediysen ve workflow zaten varsa bu adımı atla.
+4. Settings → Pages → Build and deployment → Source altında GitHub Actions seç. Actions → Günlük ilan taraması → Run workflow ile ana dalda ilk çalışmayı başlat. Yeşil tamamlanma işaretini bekle. Pages bölümündeki site bağlantısını aç. Hata olursa Actions içindeki ilk kırmızı adımı incele. Varsayılan dalın yazma ve Pages yayımlama izni olmalı.
+5. Telefonda site → Profil ve kullanım → Profil yükle ile özel JSON’u seç. Dosya sadece cihazda okunur. Her tarayıcıda tekrarla. Profil yüklemeden puan süzme kapalıdır. Favoriler ve Başvurdum tarayıcıya özeldir. Kayıtların silinmesiyle kaybolabilir.
+6. Günlük görev yaklaşık 07.37 Türkiye saatiyle başlatılır, gecikebilir. Siteyi yenile, son taramayı ve kaynak hatalarını kontrol et. Site kendiliğinden bildirim göndermez. Durdurmak için Actions içinden Disable workflow seç.
+## Kapsam
+sources.json başlangıç listesidir, ulusal portallar ve seçilmiş kurumlar. Yeni resmî ilan dizinlerini ad ve HTTPS adresiyle ekleyebilirsin. Her belediye, iştirak ve üniversitenin kendi sayfası dahil değildir. İŞKUR haritasındaki dolu iller ve SBB liste sayfası taranır. Kaynaklardaki il, kesin görev yeri olmayabilir. Resmî Gazete bugünkü ve önceki günün ilan dizinini hedefler. Diğer sayfalarda başlığı eşleşen bağlantılar taranır. Dinamik sayfa, PDF ekleri, arşiv, sayfalama, geçici engel ve değişen adresler veri kaybına neden olabilir. Okunamayan belge kaynak sayacında görünür. Başarılı kaynak sayacı içerik bütünlüğü garantisi vermez.
+## Yorumlama
+Bir kayıt bir ilan bağlantısıdır. Birden fazla kadro, farklı sitelerdeki tekrarlar ve ortak şartlar karışabilir. Kurallar kesin uygunluk kararı vermez. Ana liste, otomatik ek kontrol işareti olmayan aday ilanları gösterir. Ek şart kontrolüne de bak. İlanın aslına tıklayıp unvanı, kontenjanı, ilçeyi, başlangıcı, kapanış saatini, ekleri ve düzeltmeleri doğrula. Son saat yoksa 48 saat filtresi yaklaşık çalışır. Listeye girmeden önce süresi dolan ilanlar arşivlenmez. Önceki veriler son görülmeden itibaren 65 gün tutulabilir. Git geçmişi ayrıca kalır.
+Metin eşleştirme PDR ve idari işleri arar, SYDV, fiziki unvanlar ve merkezi yerleştirme ifadelerini eler. KPSS yokluğu varsayılmaz. Puan karşılaştırması yalnızca tanınabilen açık eşiklerde çalışır. Birden fazla puan türü ve özel bölüm şartlarında belgeyi kontrol et. Yaş sınırlaması basit ifadeler için yaklaşık işaretlenir. İkamet süresi, deneyim süresi, belge ve formasyon koşullarını ayrıca doğrula. İlan açmak başvuru yapmaz.
+Yerel test: Python 3.12, pip install lxml playwright, python -m unittest. Canlı tarama için Linux bağımlılıkları workflow dosyasında. python scan.py ardından python -m http.server 8000 --directory docs.
