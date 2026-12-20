@@ -27,14 +27,23 @@ jobs:
           with urllib.request.urlopen(req,timeout=35) as r: root=ET.fromstring(r.read())
           items=root.findall("./channel/item")
           print("RSS count",len(items))
-          item=next(i for i in items if "ALANYA ALAADD" in i.findtext("title","").upper())
+          item=next(i for i in items if "c77b691f-b201-4bca-885b-a8fc19ce6b6e" in i.findtext("link",""))
+          print("Selected title:",item.findtext("title"))
           link=item.findtext("link")
           assert urlsplit(link).hostname=="kariyerkapisi.gov.tr"
           with sync_playwright() as pw:
               br=pw.chromium.launch(args=["--no-sandbox"])
               page=br.new_page()
-              page.goto(link,wait_until="domcontentloaded",timeout=35000)
-              page.wait_for_selector("#div_AltIlan button", timeout=45000)
+              page.on("pageerror", lambda e: print("Page JS error:",str(e)[:200]))
+              page.on("requestfailed", lambda r: print("Failed:",r.url.split("?")[0],r.failure))
+              page.on("response", lambda r: print("HTTP error",r.status,r.url.split("?")[0]) if r.status>=400 else None)
+              response=page.goto(link,wait_until="domcontentloaded",timeout=35000)
+              print("Document status:",response.status,"title:",page.title(),"url:",page.url)
+              try: page.wait_for_selector("#div_AltIlan button", timeout=20000)
+              except Exception:
+                  print("Detail visible text:",page.locator("body").inner_text()[:2500])
+                  print("Alt container:",page.locator("#div_AltIlan").evaluate("(e)=>e.outerHTML")[:2500] if page.locator("#div_AltIlan").count() else "missing")
+                  raise
               print("Detail link:",link)
               print("Alt ilan count:",page.locator("#div_AltIlan button").count())
               print("Sidebar:",page.locator("#href_BasvuruLinki").get_attribute("href"))
