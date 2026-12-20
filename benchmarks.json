@@ -1,0 +1,401 @@
+[
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/07/20260713-4-4.pdf",
+    "code": "2026-1",
+    "role": "Büro Personeli",
+    "criteria": "İktisat, işletme, kamu yönetimi, maliye gibi belirtilen lisans bölümlerinin birinden mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/07/20260713-4-4.pdf",
+    "code": "2026-2",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir lisans programından mezun olmak; YDS en az 75",
+    "expected": true
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/07/20260713-4-4.pdf",
+    "code": "2026-3",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir lisans programından mezun olmak",
+    "expected": true
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/09/20260928-4-9.pdf",
+    "code": "BP01",
+    "role": "Büro Personeli",
+    "criteria": "Büro yönetimi ve ilgili ön lisans programları",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/09/20260928-4-9.pdf",
+    "code": "BP02",
+    "role": "Büro Personeli",
+    "criteria": "İktisat, işletme, kamu yönetimi, maliye gibi belirtilen lisans bölümlerinin birinden mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/09/20260928-4-9.pdf",
+    "code": "DP01",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/09/20260928-4-9.pdf",
+    "code": "DP02",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/09/20260928-4-9.pdf",
+    "code": "MH01",
+    "role": "Mühendis (Makine)",
+    "criteria": "Makine mühendisliği lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "BP01",
+    "role": "Büro Personeli",
+    "criteria": "Büro yönetimi alanında ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "BP02",
+    "role": "Büro Personeli",
+    "criteria": "İktisat, işletme, kamu yönetimi, maliye gibi belirtilen lisans bölümlerinin birinden mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "BP03",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir lisans programından mezun olmak; YDS en az 85",
+    "expected": true
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "DP01",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "DP02",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "DP03",
+    "role": "Destek Personeli (Şoför)",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "MH01",
+    "role": "Mühendis (İnşaat)",
+    "criteria": "İnşaat mühendisliği lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260420-4-2.pdf",
+    "code": "MH02",
+    "role": "Mühendis (Makine)",
+    "criteria": "Makine mühendisliği lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.alparslan.edu.tr/documents/69688b5b3d61617684590990.pdf",
+    "code": "2026-1",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir lisans programından mezun olmak",
+    "expected": true
+  },
+  {
+    "source": "https://www.alparslan.edu.tr/documents/69688b5b3d61617684590990.pdf",
+    "code": "2026-2",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.alparslan.edu.tr/documents/69688b5b3d61617684590990.pdf",
+    "code": "2026-3",
+    "role": "Koruma ve Güvenlik Görevlisi",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.alparslan.edu.tr/documents/69688b5b3d61617684590990.pdf",
+    "code": "2026-4",
+    "role": "Koruma ve Güvenlik Görevlisi",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://hakkari.edu.tr/document/16/16-ae1e9a5d-6acb-4ea8-b994-29cd37527747.pdf",
+    "code": "B01",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://hakkari.edu.tr/document/16/16-ae1e9a5d-6acb-4ea8-b994-29cd37527747.pdf",
+    "code": "B02",
+    "role": "Büro Personeli",
+    "criteria": "Görsel iletişim, grafik tasarım veya el sanatları ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://hakkari.edu.tr/document/16/16-ae1e9a5d-6acb-4ea8-b994-29cd37527747.pdf",
+    "code": "B03",
+    "role": "Büro Personeli",
+    "criteria": "İİBF, iktisat veya işletme fakültelerinin herhangi bir lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://hakkari.edu.tr/document/16/16-ae1e9a5d-6acb-4ea8-b994-29cd37527747.pdf",
+    "code": "D01",
+    "role": "Destek Personeli (Aşçı)",
+    "criteria": "Aşçılık ön lisansı veya alternatif ön lisans ve usta öğreticilik",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/01/20260106.pdf#page=103",
+    "code": "1",
+    "role": "Koruma ve Güvenlik Görevlisi",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/01/20260106.pdf#page=103",
+    "code": "2",
+    "role": "Büro Personeli",
+    "criteria": "Maliye ve muhasebe alanlarından lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/01/20260106.pdf#page=103",
+    "code": "3",
+    "role": "Destek Personeli (Aşçı)",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/01/20260106.pdf#page=103",
+    "code": "4",
+    "role": "Destek Personeli (Temizlik)",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/01/20260106.pdf#page=103",
+    "code": "5",
+    "role": "Destek Personeli (Temizlik)",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "1",
+    "role": "Mühendis",
+    "criteria": "İnşaat mühendisliği lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "2",
+    "role": "Şehir Plancısı",
+    "criteria": "Şehir ve bölge planlama lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "3",
+    "role": "Tekniker",
+    "criteria": "Harita ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "4",
+    "role": "Veteriner Hekim",
+    "criteria": "Veterinerlik lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "5",
+    "role": "Zabıta Memuru",
+    "criteria": "Çevre veya enerji mühendisliği lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "6",
+    "role": "Zabıta Memuru",
+    "criteria": "Gıda mühendisliği veya ilgili lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "7",
+    "role": "Zabıta Memuru",
+    "criteria": "Harita ve ilgili mühendislik lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "8",
+    "role": "Zabıta Memuru",
+    "criteria": "Uluslararası işletme veya hukuk lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "9",
+    "role": "Zabıta Memuru",
+    "criteria": "Herhangi bir lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "10",
+    "role": "Zabıta Memuru",
+    "criteria": "Yerel yönetimler, adalet veya halkla ilişkiler ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/04/20260415-4-13.pdf",
+    "code": "11",
+    "role": "Zabıta Memuru",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/09/20260902.pdf#page=54",
+    "code": "S-8",
+    "role": "Büro Personeli",
+    "criteria": "Muhasebe ile ilgili ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/09/20260902.pdf#page=54",
+    "code": "S-9",
+    "role": "Büro Personeli",
+    "criteria": "Büro yönetimi ile ilgili ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/09/20260902.pdf#page=54",
+    "code": "S-10",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/09/20260902.pdf#page=54",
+    "code": "S-11",
+    "role": "Büro Personeli",
+    "criteria": "Herhangi bir lisans programından mezun olmak",
+    "expected": true
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ101",
+    "role": "Tekniker",
+    "criteria": "Makine ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ102",
+    "role": "Teknisyen",
+    "criteria": "Bilgisayar teknolojileri ortaöğretim mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ103",
+    "role": "Destek Personeli (Şoför)",
+    "criteria": "Ortaöğretim veya ön lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ104",
+    "role": "Büro Personeli",
+    "criteria": "İşletme, maliye veya belirtilen ilgili lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ105",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ106",
+    "role": "Koruma ve Güvenlik Görevlisi",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRÜ107",
+    "role": "Büro Personeli",
+    "criteria": "Ön lisans mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRU108",
+    "role": "Koruma ve Güvenlik Görevlisi",
+    "criteria": "Herhangi bir ön lisans programından mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRU109",
+    "role": "Büro Personeli",
+    "criteria": "İktisat, işletme, kamu yönetimi, maliye gibi belirtilen lisans bölümlerinin birinden mezun olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2026/07/20260720.pdf#page=96",
+    "code": "2026TRU110",
+    "role": "Destek Personeli",
+    "criteria": "Ortaöğretim mezunu olmak",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2025/12/20251215.pdf#page=55",
+    "code": "46",
+    "role": "Aile Sosyal Destek Personeli (4/B) (Sosyoloji)",
+    "criteria": "Sosyoloji veya İnsan ve Toplum Bilimleri lisans mezunu",
+    "expected": false
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2025/12/20251215.pdf#page=55",
+    "code": "47",
+    "role": "Aile Sosyal Destek Personeli (4/B) (PDR)",
+    "criteria": "PDR veya Rehberlik ve Psikolojik Danışmanlık lisans mezunu",
+    "expected": true
+  },
+  {
+    "source": "https://www.resmigazete.gov.tr/eskiler/2025/12/20251215.pdf#page=55",
+    "code": "48",
+    "role": "Aile Sosyal Destek Personeli (4/B) (Çocuk Gelişimi)",
+    "criteria": "Çocuk gelişimi lisans mezunu",
+    "expected": false
+  }
+]

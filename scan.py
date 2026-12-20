@@ -5,6 +5,8 @@ from pathlib import Path
 from urllib.parse import urljoin,urlparse,quote,urlencode,urldefrag
 from concurrent.futures import ThreadPoolExecutor
 from lxml import html
+from documents import html_tables, office, pdf_tables
+from positions import candidates, ROLE
 from rules import norm,date,dates,publication,classify,candidate_title,SKIP,NONJOB,MONTHS,RECRUIT
 now=datetime.now(ZoneInfo('Europe/Istanbul'))
 today=now.date().isoformat()
@@ -39,30 +41,43 @@ def render(u):
    page=br.new_page()
    response=page.goto(u,wait_until='domcontentloaded',timeout=25000)
    if response and response.status>=400:raise ValueError('HTTP '+str(response.status))
-   try:page.wait_for_load_state('networkidle',timeout=10000)
+   try:
+    if 'kariyerkapisi.gov.tr' in u and 'ilandetay' not in u.lower():
+     page.wait_for_selector('#pnlIlanlar a[href]',timeout=55000)
+    else:page.wait_for_load_state('networkidle',timeout=12000)
    except Exception:pass
    return doc(page.content().encode())
   finally:br.close()
 def read(u,depth=0):
  b=get(u)
- if b.startswith(b'%PDF'):return pdf(b),0
+ if b.startswith(b'%PDF'):
+  body=pdf(b);tables=[];miss=0
+  if re.search(ROLE,norm(body)):
+   try:tables,miss=pdf_tables(b)
+   except Exception:miss=1
+  return body,miss,tables
+ if b.startswith(b'PK'):
+  body,tables=office(b);return body,0,tables
  a=doc(b)
- if 'kariyerkapisi.gov.tr' in u and not re.search(RECRUIT,norm(txt(a))):a=render(u)
+ if 'kariyerkapisi.gov.tr' in u and 'ilandetay' in u.lower():a=render(u)
  for n in a.xpath('//script|//style|//header|//footer|//nav'):n.drop_tree()
  main=a.xpath('//main|//article')
  body=max(main,key=lambda n:len(txt(n))) if main else a
- s=txt(body);miss=0;seen=set()
+ # Boundaries are preserved for headings and criteria.
+ lines=body.xpath('.//h1|.//h2|.//h3|.//h4|.//p|.//li|.//tr')
+ s='\n'.join(txt(n) for n in lines) if lines else txt(body)
+ if len(s)<150:s=txt(body)
+ tables=html_tables(body);miss=0;seen=set()
  if not depth:
   for link in a.xpath('//a/@href|//iframe/@src'):
    v=urljoin(u,link)
-   if '.pdf' not in v.lower() or not ok(v) or v in seen:continue
-   if len(seen)>=8:
-    miss+=1;break
+   if not re.search(r'\.(?:pdf|docx|xlsx)(?:$|[?#])',v,re.I) or not ok(v) or v in seen:continue
+   if len(seen)>=12:miss+=1;break
    seen.add(v)
-   try:part,_=read(v,1);s+='\n'+part
-   except Exception:miss+=1
+   try:part,partial,tt=read(v,1);s+='\n'+part;tables.extend(tt);miss+=partial
+   except Exception as e:miss+=1;print('Ek okunamadı:',v,str(e)[:140],flush=True)
  if len(s)<100 or 'aradiginiz sayfa bulunamadi' in norm(s):raise ValueError('İlan metni okunamadı')
- return s,miss
+ return s,miss,tables
 def range_sbb(t):
  # The list may include yearless day/month values; they are hints only.
  ds=[]
@@ -108,13 +123,16 @@ def links(name,u,errors):
     yield title,urljoin(v,l.get('data-file-url')),city,'',date(txt(td[0]))
  elif name=='Kariyer Kapısı':
   a=render(u)
-  rows=a.xpath('//*[@id="pnlIlanlar"]//*[contains(concat(" ",normalize-space(@class)," ")," row ")]')
-  if not rows:raise ValueError('Aktif ilan listesi okunamadı')
-  for l in rows:
-   anchors=l.xpath('.//a[@href]')
-   if not anchors:continue
-   title=txt(l)
-   if candidate_title(title):yield title,urljoin(u,anchors[0].get('href')),'','',''
+  anchors=a.xpath('//*[@id="pnlIlanlar"]//a[@href]')
+  if not anchors:raise ValueError('Aktif ilan listesi okunamadı')
+  seen=set()
+  for link in anchors:
+   href=link.get('href');v=urljoin(u,href)
+   if v in seen or not ok(v):continue
+   seen.add(v)
+   parent=link.getparent().getparent()
+   title=txt(parent)
+   if candidate_title(title):yield title,v,'','',''
   if a.xpath('//a[contains(@href,"Page") or contains(@href,"page=")]'):errors.append('sayfalama kontrolü')
  elif name.startswith('Resmî Gazete'):
   # The official index links to separate documents with institution names only.
@@ -144,50 +162,45 @@ def links(name,u,errors):
 def identity(u):return hashlib.sha256(urldefrag(u)[0].encode()).hexdigest()[:18]
 def inspect(item):
  title,url,sourcecity,start,end,name=item
- try:body,miss=read(url)
- except Exception:return None,False,0
- result=classify(title,body)
- if not result:return None,True,miss
- a,b,clock,conflict=dates(body)
- if b and end and b!=end:result['checks'].append('Kaynak listesi ve asıl metin son tarihi farklı')
- if a and start and a!=start:result['checks'].append('Başlangıç tarihi çelişkili')
- start=a or start;end=b or end
- # A list deadline alone is only a hint, not verified application date.
- if end and not b:result['checks'].append('Son tarih yalnızca kaynak listesinden')
- if conflict:result['checks'].append('Başvuru tarihleri çelişkili')
- if end and end<today:return None,True,miss
- pub=publication(title)
- if not end and pub and pub<recent:return None,True,miss
- if not end:
-  # Only retain plausible recruitment notices for review, not navigation/old announcements.
-  if not re.search(RECRUIT,norm(title+' '+body)):return None,True,miss
-  if not pub and not name.startswith(('İŞKUR','Kariyer','Resmî Gazete')):return None,True,miss
-  result['checks'].append('Son başvuru tarihi doğrulanamadı')
- if not start:result['checks'].append('Başlangıç tarihi doğrulanamadı')
- if miss:result['checks'].append('Bazı ilan ekleri okunamadı')
- # City tags from portals are discovery metadata, not proven workplace.
- city='';district=''
- loc=re.search(r'(?:görev yeri|görev yapılacak yer|çalışma yeri|istihdam yeri|görev yapılacak il|istihdam edileceği il|çalışılacak il|istihdam edilecek il)\s*[:\-]\s*([A-Za-zÇĞİÖŞÜçğıöşü]+)(?:\s*[/\-]\s*([A-Za-zÇĞİÖŞÜçğıöşü]+))?',body,re.I)
- provinces=json.loads(Path('provinces.json').read_text())
- if loc and norm(loc[1]) in {norm(p) for p in provinces}:
-  city=next(p for p in provinces if norm(p)==norm(loc[1]));district=loc[2] or ''
- if not city:
-  # Explicit municipal vacancy wording, not an employer HQ or exam location.
-  municipal=re.search(r'([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+ili\s+([A-Za-zÇĞİÖŞÜçğıöşü]+)\s+belediye başkanlığı\s+bünyesinde.{0,100}istihdam',body,re.I)
-  if municipal and norm(municipal[1]) in {norm(p) for p in provinces}:
-   city=next(p for p in provinces if norm(p)==norm(municipal[1]));district=municipal[2]
-   result['checks'].append('Belediye görev birimini doğrula')
- if not city:result['checks'].append('Görev yeri doğrulanmalı')
- if name=='İŞKUR işçi':result['status']='İşçi / şirket'
- # Preserve what is actually explicit, not all vacancy numbers in multi-job notices.
- cont=re.search(r'acik is sayisi\s*[:\-]?\s*(\d+)',norm(body))
- quota=cont[1] if cont else ''
- apply=''
- for m in re.finditer(r'https?://[^\s<>()"\']+',body):
-  v=m[0].rstrip('.,;')
-  if ok(v) and ('kariyerkapisi.gov.tr' in v or 'turkiye.gov.tr' in v):
-   apply=v;break
- return dict(result,clock=clock,title=title[:220],url=url,city=city,district=district,sourceCity=sourcecity,start=start,end=end,source=name,id=identity(url),quota=quota,apply=apply,version=2,verifiedDates=bool(a and b and not conflict),seen=today),True,miss
+ try:body,miss,tables=read(url)
+ except Exception as e:
+  print('Belge okunamadı:',url,str(e)[:160],flush=True)
+  return [],False,0
+ results=[]
+ for result,code,quota,location,criteria in candidates(title,body,tables):
+  a,b,clock,conflict=dates(criteria)
+  if not a and not b and not conflict:a,b,clock,conflict=dates(body)
+  rs=a or start;re_=b or end
+  if re_ and re_<today:continue
+  if re_==today and clock and now.strftime('%H:%M')>clock:continue
+  if b and end and b!=end:result['checks'].append('Kaynak ve metin son tarihi farklı');conflict=True
+  if a and start and a!=start:result['checks'].append('Başlangıç tarihi çelişkili');conflict=True
+  if not b:result['checks'].append('Son başvuru tarihi doğrulanamadı')
+  if not a:result['checks'].append('Başlangıç tarihi doğrulanamadı')
+  if conflict:result['checks'].append('Başvuru tarihleri çelişkili')
+  if miss:result['checks'].append('Bazı ilan ekleri okunamadı')
+  # Common conditions may apply to all rows; never assume they are fulfilled.
+  result['notice']='Genel şartlar ve varsa düzeltme ilanını kontrol et.'
+  city='';district=''
+  provinces=json.loads(Path('provinces.json').read_text())
+  loc=location or ''
+  if not loc:
+   m=re.search(r'(?:görev yeri|görev yapılacak yer|çalışma yeri|istihdam yeri|görev yapılacak il|istihdam edileceği il)\s*[:\-]\s*([^\n;]+)',criteria,re.I)
+   if m:loc=m[1]
+  if loc:
+   m=re.match(r'([A-Za-zÇĞİÖŞÜçğıöşü]+)(?:\s*[/\-]\s*([A-Za-zÇĞİÖŞÜçğıöşü]+))?',loc)
+   if m and norm(m[1]) in {norm(p) for p in provinces}:
+    city=next(p for p in provinces if norm(p)==norm(m[1]));district=m[2] or ''
+  if not city:result['checks'].append('Görev yeri doğrulanmalı')
+  if name=='İŞKUR işçi':result['status']='İşçi / şirket'
+  apply=''
+  for m in re.finditer(r'https?://[^\s<>()"\']+',body):
+   v=m[0].rstrip('.,;')
+   if ok(v) and ('kariyerkapisi.gov.tr' in v or 'turkiye.gov.tr' in v):apply=v;break
+  uid=identity(url+'?position='+norm(code or result['role']+' '+criteria))
+  result['excerpt']=re.sub(r'\b\d{7,}\b|\S+@\S+','…',result['excerpt'])
+  results.append(dict(result,clock=clock,title=title[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=3,verifiedDates=bool(a and b and not conflict),seen=today))
+ return results,True,miss
 
 def discover(pair):
  name,u=pair;errors=[];found=[]
@@ -204,28 +217,30 @@ def main():
  try:old=json.loads(path.read_text().split('=',1)[1].rstrip(';'))['rows']
  except Exception:old=[]
  # Recover initial recent publications; subsequent runs only need a rolling week.
- days=14 if not any(x.get('version')==2 for x in old) else 7
+ days=14 if not any(x.get('version')==3 for x in old) else 7
  for i in range(days):
   day=now-timedelta(days=i)
   sources['Resmî Gazete '+day.strftime('%d.%m')]=day.strftime('https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/%Y/%m/%Y%m%d-4.htm')
- status={};items={}
+ status={};items={};read_count=0
  with ThreadPoolExecutor(4) as pool:
   for name,st,found in pool.map(discover,sources.items()):
    status[name]=st;print(name,st,flush=True)
    for title,url,city,start,end in found:
-    if ok(url) and not re.search(SKIP+'|'+NONJOB,norm(title)) and (not end or end>=today):
+    if ok(url) and not re.search(NONJOB,norm(title)) and not re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)) and (not end or end>=today):
      uid=identity(url)
      if uid not in items:items[uid]=(title,url,city,start,end,name)
- # Never carry v1 false positives forward. Keep recent v2 entries only if still potentially live.
- rows={x['id']:x for x in old if x.get('version')==2 and x.get('seen','')>=recent and (x.get('end','')>=today or not x.get('end') and x.get('seen','')>=today)}
+ # Never carry previous-version matches forward. Keep recent v3 entries only if still potentially live.
+ rows={x['id']:x for x in old if x.get('version')==3 and x.get('seen','')>=recent and (x.get('end','')>=today or not x.get('end') and x.get('seen','')>=today)}
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
  with ThreadPoolExecutor(5) as pool:
-  for item,(row,readable,miss) in zip(items.values(),pool.map(inspect,items.values())):
+  for item,(newrows,readable,miss) in zip(items.values(),pool.map(inspect,items.values())):
    status[item[-1]]['miss']+=int(not readable)+miss
-   if not row and readable:rows.pop(identity(item[1]),None)
-   if row:rows[row['id']]=row
+   read_count+=int(readable)
+   if readable:
+    rows={k:v for k,v in rows.items() if v['url']!=item[1]}
+   for row in newrows:rows[row['id']]=row
  # A new scan with partial sources must never market missing data as no jobs.
- data=dict(version=2,updated=datetime.now(ZoneInfo('Europe/Istanbul')).strftime('%d.%m.%Y %H:%M'),sources=status,rows=list(rows.values()))
+ data=dict(version=3,updated=datetime.now(ZoneInfo('Europe/Istanbul')).strftime('%d.%m.%Y %H:%M'),sources=status,rows=list(rows.values()),inspected=len(items),readable=read_count)
  path.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
  print('Kayıt:',len(rows),'Kaynak uyarısı:',sum(bool(v['error'] or v['miss']) for v in status.values()),flush=True)
 if __name__=='__main__':main()

@@ -6,6 +6,10 @@ on:
     paths:
       - scan.py
       - rules.py
+      - positions.py
+      - documents.py
+      - benchmarks.json
+      - test_positions.py
       - sources.json
       - provinces.json
       - test_scan.py
@@ -31,7 +35,7 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-tur
-          pip install lxml playwright
+          pip install lxml playwright pdfplumber openpyxl
           python -m playwright install --with-deps chromium --only-shell
       - run: python -m unittest -v && python -u scan.py
         env:

@@ -46,14 +46,14 @@ class Filters(unittest.TestCase):
  def test_publication(self):
   self.assertEqual(publication('07 Mayıs 2026 Aile Bakanlığı ilanı'),'2026-05-07')
  def test_expired(self):
-  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Büro personeli herhangi bir lisans mezunu. Başvuru tarihleri 01.12.2026-10.12.2026',0)):
+  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Başvuru tarihleri 01.12.2026-10.12.2026',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
    r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','','İŞKUR memur'))
-   self.assertIsNone(r[0])
+   self.assertEqual(r[0],[])
  def test_city_and_time(self):
-  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Büro personeli herhangi bir lisans mezunu. Başvuru tarihleri 25.12.2026 / 09:00-16:00',0)):
-   r=scan.inspect(('Kurum personel alım ilanı · 25.12.2026 17:00','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR işçi'))[0]
+  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Başvuru tarihleri 25.12.2026 / 09:00-16:00',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
+   r=scan.inspect(('Kurum personel alım ilanı · 25.12.2026 17:00','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR işçi'))[0][0]
    self.assertEqual(r['city'],'');self.assertEqual(r['sourceCity'],'Ankara');self.assertEqual(r['clock'],'16:00');self.assertTrue(r['verifiedDates'])
  def test_list_date_not_verified(self):
-  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Büro personeli herhangi bir lisans mezunu. Personel alım ilanı',0)):
-   r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR memur'))[0]
+  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Personel alım ilanı',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
+   r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR memur'))[0][0]
    self.assertFalse(r['verifiedDates'])

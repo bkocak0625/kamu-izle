@@ -27,7 +27,7 @@ def publication(title):
 def dates(body):
     s=norm(body); starts=[]; ends=[]; clocks=[]
     # Prefer a labelled application period, not announcement/exam/document delivery dates.
-    for m in re.finditer(r'basvuru (?:tarihleri|suresi|takvimi|donemi|araligi)|basvurular(?:i)?\b|muracaat tarihleri',s):
+    for m in re.finditer(r'basvuru (?:tarihleri|tarihi|suresi|takvimi|donemi|araligi)|basvurular(?:i)?\b|muracaat tarihleri',s):
         chunk=s[m.end():m.end()+220]
         chunk=re.sub(r'\b(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar) gunu\b','',chunk)
         chunk=re.sub(r' +',' ',chunk)
