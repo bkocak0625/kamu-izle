@@ -50,13 +50,13 @@ class Filters(unittest.TestCase):
    r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','','İŞKUR memur'))
    self.assertEqual(r[0],[])
  def test_city_and_time(self):
-  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Başvuru tarihleri 25.12.2026 / 09:00-16:00',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
-   r=scan.inspect(('Kurum personel alım ilanı · 25.12.2026 17:00','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR işçi'))[0][0]
+  with patch('scan.today','2026-12-20'),patch('scan.now',scan.datetime.fromisoformat('2026-12-20T12:00:00+03:00')),patch('scan.read',return_value=('Başvuru tarihleri 20.12.2026 / 09:00-16:00',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
+   r=scan.inspect(('Kurum personel alım ilanı · 20.12.2026 17:00','https://test.gov.tr/ilan','Ankara','','2026-12-20','İŞKUR işçi'))[0][0]
    self.assertEqual(r['city'],'');self.assertEqual(r['sourceCity'],'Ankara');self.assertEqual(r['clock'],'16:00');self.assertTrue(r['verifiedDates'])
  def test_list_date_not_verified(self):
   with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Personel alım ilanı',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
-   r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR memur'))[0][0]
-   self.assertFalse(r['verifiedDates'])
+   r=scan.inspect(('Büro personeli alım ilanı','https://test.gov.tr/ilan','Ankara','','2026-12-25','İŞKUR memur'))[0]
+   self.assertEqual(r,[])
 
 class KariyerRssTests(unittest.TestCase):
  def test_feed_central_and_duplicate(self):
@@ -82,3 +82,46 @@ class KariyerRssTests(unittest.TestCase):
   empty=html.fromstring('<html><head><title>Kariyer Kapısı</title></head><body><div id="div_AltIlan"></div>İlan Numarası Başvuru Başlangıç Başvuru Bitiş</body></html>')
   with patch('scan.get',return_value=b'<html/>'),patch('scan.render',return_value=empty):
    with self.assertRaisesRegex(ValueError,'ayrıntısı yüklenmedi'):scan.read('https://kariyerkapisi.gov.tr/IlanDetay?i=abc')
+
+
+class ActiveAndInstitutionTests(unittest.TestCase):
+ def test_active_only(self):
+  at=scan.datetime.fromisoformat('2026-12-20T15:00:00+03:00')
+  for a,b,c,f,expected in [
+   ('2026-12-18','2026-12-22','',False,'active'),
+   ('2026-12-21','2026-12-25','',False,'upcoming'),
+   ('2026-12-01','2026-12-19','',False,'expired'),
+   ('2026-12-01','2026-12-20','14:30',False,'expired'),
+   ('2026-12-01','2026-12-20','16:00',False,'active'),
+   ('2026-12-01','2026-12-20','',False,'unknown'),
+   ('','2026-12-22','',False,'unknown'),
+   ('2026-12-01','2026-12-22','',True,'unknown')]:
+   self.assertEqual(scan.active_window(a,b,c,f,at),expected)
+  self.assertEqual(scan.active_window('2026-12-20','2026-12-22','',False,at,'16:00'),'upcoming')
+ def test_explicit_times(self):
+  body='Başvurular 08/12/2026 tarihinde saat 09.00’da başlayacak olup, 22/12/2026 tarihinde saat 13:00’te sona erecektir.'
+  self.assertEqual(dates(body),('2026-12-08','2026-12-22','13:00',False))
+  self.assertEqual(scan.start_clock(body,'2026-12-08'),'09:00')
+ def test_regulation_url(self):
+  with patch('scan.read') as read:
+   read.return_value=('Personel alım ilanı Başvuru tarihleri 19.12.2026-22.12.2026',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])
+   self.assertEqual(scan.inspect(('Sözleşmeli Personel','https://pdb.alanya.edu.tr/idari-personel/atama-islemleri/sozlesmeli-personel/','','','','ALKÜ'))[0],[])
+ def test_generic_link_filter(self):
+  from lxml import html
+  a=html.fromstring('<div><a href="/idari-personel/atama-islemleri/sozlesmeli-personel/">Sözleşmeli Personel</a><a href="/duyuru/alim">4/B Sözleşmeli Personel Alım İlanı</a></div>')
+  self.assertEqual(len(list(scan.generic_links(a,'https://test.edu.tr/'))),1)
+ def test_rss_plan_issuer_not_city(self):
+  feed=[('Gazi Üniversitesi Rektörlüğü - 20 Adet Sözleşmeli Personel Alım İlanı','https://kariyerkapisi.gov.tr/IlanDetay?i=abc','','','')]
+  sources={'Gazi Üniversitesi':'https://personel.gazi.edu.tr/','Ankara Üniversitesi':'https://personel.ankara.edu.tr/'}
+  found={'Gazi Üniversitesi':[('20 adet sözleşmeli personel alım ilanı','https://personel.gazi.edu.tr/ilan','','','')],'Ankara Üniversitesi':[('20 adet sözleşmeli personel alım ilanı','https://personel.ankara.edu.tr/ilan','','','')]}
+  plans,extra=scan.rss_plan(feed,sources,found,{})
+  self.assertEqual(plans[feed[0][1]][:2],('Gazi Üniversitesi',['https://personel.gazi.edu.tr/ilan']))
+ def test_generic_title_not_enough(self):
+  self.assertFalse(scan.title_match('Gazi Üniversitesi Rektörlüğü - Sözleşmeli Personel Alım İlanı','Sözleşmeli Personel Alım İlanı','Gazi Üniversitesi'))
+ def test_wrong_domain_seed_ignored(self):
+  feed=[('Gazi Üniversitesi - Sözleşmeli Personel Alımı','https://kariyerkapisi.gov.tr/IlanDetay?i=abc','','','')]
+  plans,extra=scan.rss_plan(feed,{'Gazi Üniversitesi':'https://gazi.edu.tr/'},{},{'seeds':{'abc':['Gazi Üniversitesi','https://ankara.edu.tr/ilan']}})
+  self.assertFalse(extra)
+ def test_upcoming_excluded(self):
+  with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Başvuru tarihleri 25.12.2026-11.01.2027',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
+   self.assertEqual(scan.inspect(('Kurum personel alım ilanı','https://test.gov.tr/ilan','','','','Kurum'))[0],[])

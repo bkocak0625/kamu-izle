@@ -13,7 +13,8 @@ today=now.date().isoformat()
 recent=(now-timedelta(days=30)).date().isoformat()
 def ok(u):
  h=urlparse(u)
- return h.scheme=='https' and (h.hostname or '').endswith(('.gov.tr','.bel.tr','.edu.tr'))
+ host=h.hostname or ''
+ return h.scheme=='https' and not h.username and not h.password and (host.endswith(('.gov.tr','.bel.tr','.edu.tr')) or host in ('ankaraka.org.tr','www.ankaraka.org.tr','ika.org.tr','www.ika.org.tr'))
 def get(u):
  if not ok(u):raise ValueError('Resmî alan adı değil')
  p=sp.run(['curl','--proto','=https','--proto-redir','=https','-fsSL','--connect-timeout','10','--max-time','25','--max-filesize','25000000','-A','KamuIzle/2.0 (public recruitment announcements)','-e',urljoin(u,'/'),quote(u,safe=':/?=&%+;,@')],capture_output=True)
@@ -65,15 +66,20 @@ def read(u,depth=0):
   if not kariyer_title.strip() or norm(kariyer_title)=='kariyer kapisi' or len(txt(a.xpath('//body')[0] if a.xpath('//body') else a))<250:
    raise ValueError('RSS ilanı bulundu; Kariyer Kapısı ayrıntısı yüklenmedi')
  for n in a.xpath('//script|//style|//header|//footer|//nav'):n.drop_tree()
- main=a.xpath('//main|//article')
+ main=a.xpath('//article|//main|//*[@id="content"]')
  body=max(main,key=lambda n:len(txt(n))) if main else a
  # Boundaries are preserved for headings and criteria.
  lines=body.xpath('.//h1|.//h2|.//h3|.//h4|.//p|.//li|.//tr')
  s='\n'.join(txt(n) for n in lines) if lines else txt(body)
  if len(s)<150:s=txt(body)
+ # Preserve public application links that are rendered as 'click here'.
+ for href in body.xpath('.//a/@href'):
+  v=urljoin(u,href)
+  if ok(v) and urlparse(v).hostname in ('kariyerkapisi.gov.tr','www.turkiye.gov.tr','turkiye.gov.tr','isealimkariyerkapisi.cbiko.gov.tr'):
+   s+='\nBaşvuru bağlantısı: '+v
  tables=html_tables(body);miss=0;seen=set()
  if not depth:
-  for link in a.xpath('//a/@href|//iframe/@src'):
+  for link in body.xpath('.//a/@href|.//iframe/@src|.//embed/@src|.//object/@data'):
    v=urljoin(u,link)
    if not re.search(r'\.(?:pdf|docx|xlsx)(?:$|[?#])',v,re.I) or not ok(v) or v in seen:continue
    if len(seen)>=12:miss+=1;break
@@ -90,11 +96,21 @@ def range_sbb(t):
    n=MONTHS.index(mo)+1;y=now.year+int(n<now.month-6)-int(n>now.month+6)
    ds.append(date(f'{day}.{n}.{y}'))
  return ds[-2:] if len(ds)>=2 else ['','']
+REGULATION=r'/mevzuat(?:/|$)|/yonetmelik(?:/|$)|/atama-islemleri(?:/|$)|/kanunlar(?:/|$)|/genelgeler(?:/|$)|/y[oö]nergeler(?:/|$)|/formlar(?:/|$)'
+VACANCY=r'(?:personel|memur|isci|danisman|katip|katib|isletmen|gorevli|uzman).{0,75}(?:alim|alimi|istihdam|giris sinav|yarisma sinav)|(?:alim|istihdam).{0,50}(?:ilan|duyuru)|(?:alimi yapilacak|personel alinacak|personel alinacaktir|memur alinacaktir)'
+CHANGE=r'(?:ilan|alim|basvuru).{0,65}(?:iptal(?:i| edilmistir| edilmesi| edildi)|duzeltme|sure uzatim|uzatilmistir)|(?:iptal|duzeltme).{0,60}(?:ilan|alim)'
+def regulation_url(u):
+ return bool(re.search(REGULATION,norm(urlparse(u).path)))
+def recruitment_title(t):
+ n=norm(t)
+ return bool(re.search(VACANCY,n) and not re.search(NONJOB,n))
+def change_title(t):
+ return bool(re.search(CHANGE,norm(t)))
 def generic_links(a,u):
  for l in a.xpath('//a[@href]'):
   title=txt(l);v=urljoin(u,l.get('href'))
   if len(title)<10:continue
-  if candidate_title(title) and (re.search(RECRUIT,norm(title)) or re.search(r'personel|memur|isci|psikolojik danis|katip|katib|isletmen',norm(title))):
+  if not regulation_url(v) and (recruitment_title(title) or change_title(title)):
    pub=publication(title)
    if pub and pub<recent:continue
    if ok(v) and urldefrag(v)[0]!=urldefrag(u)[0]:yield title,v,'','',''
@@ -159,38 +175,135 @@ def links(name,u,errors):
   candidates=list(generic_links(a,u))
   if not candidates and ('{{' in txt(a) or name=='Antalya BB'):
    candidates=list(generic_links(render(u),u))
-  if not candidates and name.endswith('Belediyesi'):
-   # Official listing links from the municipality homepage, at most one level deep.
-   for l in a.xpath('//a[@href]'):
-    if norm(txt(l)) in ('duyurular','tum duyurular','guncel duyurular','ilanlar','personel alim ilanlari'):
-     v=urljoin(u,l.get('href'))
-     if ok(v) and urlparse(v).hostname==urlparse(u).hostname and urldefrag(v)[0]!=urldefrag(u)[0]:
-      try:candidates=list(generic_links(doc(get(v)),v))
-      except Exception as e:errors.append(str(e)[:120])
-      break
+  # Follow actual institution navigation to a bounded number of announcement pages.
+  # Do not infer an institution from the exam/address city or crawl arbitrary domains.
+  local_host=urlparse(u).hostname or ''
+  def domain(h):
+   return '.'.join((h or '').split('.')[-3:]) if (h or '').endswith(('.gov.tr','.edu.tr','.bel.tr','.org.tr')) else h
+  nav=[]
+  for l in a.xpath('//a[@href]'):
+   label=norm(txt(l));v=urljoin(u,l.get('href'))
+   if re.fullmatch(r'(?:tum |guncel )?(?:duyurular|ilanlar|personel alim ilanlari|personel daire baskanligi|insan kaynaklari(?: ve egitim dairesi)?|kariyer|is ilanlari)',label) and ok(v) and domain(urlparse(v).hostname)==domain(local_host) and not regulation_url(v) and urldefrag(v)[0]!=urldefrag(u)[0] and v not in nav:
+    nav.append(v)
+  if not candidates:
+   for v in nav[:3]:
+    try:candidates.extend(generic_links(doc(get(v)),v))
+    except Exception as e:errors.append(str(e)[:120])
+  candidates=list(dict.fromkeys(candidates))
   if not candidates:errors.append('İlgili ilan bağlantısı yok veya liste yapısı doğrulanamadı')
   if len(candidates)>55:errors.append('55 bağlantı sınırı')
   yield from candidates[:55]
 
+def source_domain(u):
+ h=urlparse(u).hostname or ''
+ return '.'.join(h.split('.')[-3:])
+def key(s):
+ return re.sub(r'[^a-z0-9]+',' ',norm(s)).strip()
+def issuer(title,sources,aliases):
+ prefix=key(title.split(' - ',1)[0])
+ choices=[]
+ for name in sources:
+  if name in ('Kariyer Kapısı','SBB','ÖSYM') or name.startswith(('İŞKUR','Resmî Gazete')):continue
+  for alias in [name]+aliases.get(name,[]):
+   k=key(alias)
+   if k and (prefix==k or prefix.startswith(k+' ')):
+    choices.append((len(k),name))
+ return max(choices)[1] if choices else ''
+def signature(title,name):
+ n=key(title);k=key(name)
+ n=n.replace(k,' ') if k else n
+ # Keep distinctive numbers, date and job terminology. Generic filler is not evidence.
+ return set(n.split())-set('tc rektorlugu rektorlugu rektorlugunden baskanligi genel mudurlugu ilani ilan duyurusu duyuru alimi alim tarihli adet yili yil b 4 sozlesmeli personel'.split())
+def title_match(feed,title,name):
+ if not recruitment_title(title) or change_title(title):return False
+ f=signature(feed,name);t=signature(title,name)
+ # Refuse ambiguous generic notices; exact public backlink or verified seed is needed.
+ if not f:return False
+ if any(x.isdigit() and x not in t for x in f):return False
+ return len(f&t)/len(f)>=0.75 and len(f&t)/max(1,len(t))>=0.55
+def correction_related(original,change,name):
+ a=signature(original,name);b=signature(change,name)-set('iptal iptali edilmistir edildi edilmesi duzeltme uzatilmistir sure uzatim'.split())
+ if a and b:return bool(a&b)
+ return bool(re.search(r'sozlesmeli personel|memur|isci',norm(original)) and re.search(r'sozlesmeli personel|memur|isci',norm(change)))
+def deduplicate(rows,sources,aliases):
+ out={};keys={}
+ for row in rows:
+  n=issuer(row['title'],sources,aliases) or (row['source'] if row['source'] in sources and not row['source'].startswith(('İŞKUR','Resmî Gazete')) and row['source'] not in ('SBB','ÖSYM') else '')
+  sig=(n,norm(row['role']),norm(row.get('positionCode','')),row['start'],row['end'],norm(row['excerpt']))
+  if not n or sig not in keys:
+   out[row['id']]=row
+   if n:keys[sig]=row['id']
+   continue
+  old=out[keys[sig]]
+  # Prefer an institutional page over its independent official-gazette duplicate.
+  if (bool(row.get('kariyer')),not row['source'].startswith('Resmî Gazete'))>(bool(old.get('kariyer')),not old['source'].startswith('Resmî Gazete')):
+   out.pop(old['id']);out[row['id']]=row;keys[sig]=row['id']
+ return list(out.values())
+def rss_plan(feed,sources,found,registry):
+ plans={}; extra={}
+ for title,url,*_ in feed:
+  guid=parse_qs(urlparse(url).query).get('i',[''])[0]
+  name=issuer(title,sources,registry.get('aliases',{}))
+  # Explicit, manually corroborated public links are tied to this GUID only.
+  seed=registry.get('seeds',{}).get(guid)
+  if seed and seed[0] in sources and ok(seed[1]) and source_domain(seed[1])==source_domain(sources[seed[0]]):
+   name=seed[0];v=seed[1]
+   extra[v]=(title,v,'','','',name);plans[url]=(name,[v],'seed');continue
+  if not name:
+   plans[url]=('',[],'unmapped');continue
+  own=[x for x in found.get(name,[]) if ok(x[1]) and source_domain(x[1])==source_domain(sources[name])]
+  matched=[x[1] for x in own if title_match(title,x[0],name)]
+  # Every own-domain listing that is actually read can still yield an exact RSS backlink.
+  plans[url]=(name,list(dict.fromkeys(matched)), 'title' if len(set(matched))==1 else 'ambiguous')
+ return plans,extra
+def start_clock(body,a):
+ if not a:return ''
+ # Require explicit opening wording near the date; do not reuse a closing/exam clock.
+ for m in re.finditer(r'(?:basvurular(?:i)?|basvuru baslangic(?: tarihi)?|basvuru baslayis(?: tarihi)?)\s*[: ]*('+r'\d{1,2}[./-]\d{1,2}[./-]20\d{2}'+r')\s*(?:tarihinde|tarihinden)?\s*(?:saat\s*)?([0-2]?\d[:.]\d{2})',norm(body)):
+  if date(m[1])==a:return m[2].replace('.',':').zfill(5)
+ return ''
+def active_window(a,b,clock,conflict,at,opening=''):
+ if conflict or not a or not b or a>b:return 'unknown'
+ d=at.date().isoformat()
+ if a>d or (a==d and opening and opening>at.strftime('%H:%M')):return 'upcoming'
+ if b<d or (b==d and clock and clock<=at.strftime('%H:%M')):return 'expired'
+ if b==d and not clock:return 'unknown'
+ return 'active'
 def identity(u):return hashlib.sha256(urldefrag(u)[0].encode()).hexdigest()[:18]
 def inspect(item):
  title,url,sourcecity,start,end,name=item
  try:body,miss,tables=read(url)
  except Exception as e:
   print('Belge okunamadı:',url,str(e)[:160],flush=True)
-  return [],False,0
+  return [],False,0,{}
  results=[]
+ try:extra_docs=json.loads(Path('rss_routes.json').read_text()).get('attachments',{}).get(url,[])
+ except (OSError,ValueError):extra_docs=[]
+ for v in extra_docs:
+  try:
+   part,pm,tt=read(v,1)
+   if key(name) not in key(part[:1500]):raise ValueError('Ek belge kurum adı doğrulanamadı')
+   body+='\n'+part;tables.extend(tt);miss+=pm
+  except Exception as e:
+   miss+=1;print('Resmî ilan eki okunamadı:',v,str(e)[:120],flush=True)
+ da,db,dc,df=dates(body)
+ meta={'unverified_candidates':0,'window':active_window(da,db,dc,df,now,start_clock(body,da)),'dates':bool(da and db and not df),'criteria':bool(re.search(r'mezun|aranan nitelikler|aranan sartlar|ozel sartlar|ogrenim durumu',norm(body)) and re.search(r'kpss|basvuru sart|pozisyon|kadro',norm(body))),'links':set(re.findall(r'https://kariyerkapisi\.gov\.tr/IlanDetay\?i=[a-fA-F0-9-]+',body,re.I))}
+ if regulation_url(url) or change_title(title) or re.search(NONJOB,norm(title)) or not (recruitment_title(title) or re.search(VACANCY,norm(body[:3500]))):
+  return [],True,miss,dict(meta,window='unknown',dates=False,notjob=True)
  for result,code,quota,location,criteria in candidates(title,body,tables):
   a,b,clock,conflict=dates(criteria)
-  if not a and not b and not conflict:a,b,clock,conflict=dates(body)
-  rs=a or start;re_=b or end
-  if re_ and re_<today:continue
-  if re_==today and clock and now.strftime('%H:%M')>clock:continue
-  if b and end and b!=end:result['checks'].append('Kaynak ve metin son tarihi farklı');conflict=True
-  if a and start and a!=start:result['checks'].append('Başlangıç tarihi çelişkili');conflict=True
-  if not b:result['checks'].append('Son başvuru tarihi doğrulanamadı')
-  if not a:result['checks'].append('Başlangıç tarihi doğrulanamadı')
-  if conflict:result['checks'].append('Başvuru tarihleri çelişkili')
+  if not a and not b and not conflict:a,b,clock,conflict=da,db,dc,df
+  elif not conflict:
+   a=a or da;b=b or db;clock=clock or dc;conflict=df or bool(da and a!=da or db and b!=db)
+  rs=a;re_=b
+  if b and end and b!=end:conflict=True
+  if a and start and a!=start:conflict=True
+  at=now
+  if today!=at.date().isoformat():at=datetime.fromisoformat(today+'T'+at.strftime('%H:%M')).replace(tzinfo=at.tzinfo)
+  opening=start_clock(body,a)
+  window=active_window(a,b,clock,conflict,at,opening)
+  if window!='active':
+   meta['unverified_candidates']+=int(window=='unknown');continue
   if miss:result['checks'].append('Bazı ilan ekleri okunamadı')
   # Common conditions may apply to all rows; never assume they are fulfilled.
   result['notice']='Genel şartlar ve varsa düzeltme ilanını kontrol et.'
@@ -212,8 +325,8 @@ def inspect(item):
    if ok(v) and ('kariyerkapisi.gov.tr' in v or 'turkiye.gov.tr' in v):apply=v;break
   uid=identity(url+'?position='+norm(code or result['role']+' '+criteria))
   result['excerpt']=re.sub(r'\b\d{7,}\b|\S+@\S+','…',result['excerpt'])
-  results.append(dict(result,clock=clock,title=title[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=3,verifiedDates=bool(a and b and not conflict),seen=today))
- return results,True,miss
+  results.append(dict(result,clock=clock,opening=opening,positionCode=code,title=title[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=4,verifiedDates=True,seen=today))
+ return results,True,miss,meta
 
 def discover(pair):
  name,u=pair;errors=[];found=[]
@@ -227,34 +340,53 @@ def discover(pair):
 
 def main():
  sources=json.loads(Path('sources.json').read_text())
+ registry=json.loads(Path('rss_routes.json').read_text())
  path=Path('docs/data.js')
- try:old=json.loads(path.read_text().split('=',1)[1].rstrip(';'))['rows']
- except Exception:old=[]
- # Recover initial recent publications; subsequent runs only need a rolling week.
- days=14 if not any(x.get('version')==3 for x in old) else 7
- for i in range(days):
+ # Keep the full recent window each day (no stale, unverifiable rows from older runs).
+ for i in range(21):
   day=now-timedelta(days=i)
   sources['Resmî Gazete '+day.strftime('%d.%m')]=day.strftime('https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/%Y/%m/%Y%m%d-4.htm')
- status={};items={};read_count=0
+ status={};items={};found={};changes={};read_count=0
  with ThreadPoolExecutor(4) as pool:
-  for name,st,found in pool.map(discover,sources.items()):
-   status[name]=st;print(name,st,flush=True)
-   for title,url,city,start,end in found:
-    if ok(url) and not re.search(NONJOB,norm(title)) and not re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)) and (not end or end>=today):
-     uid=identity(url)
-     if uid not in items:items[uid]=(title,url,city,start,end,name)
- # Never carry previous-version matches forward. Keep recent v3 entries only if still potentially live.
- rows={x['id']:x for x in old if x.get('version')==3 and x.get('seen','')>=recent and (x.get('end','')>=today or not x.get('end') and x.get('seen','')>=today)}
+  for name,st,links_ in pool.map(discover,sources.items()):
+   status[name]=st;found[name]=links_;print(name,st,flush=True)
+   if name=='Kariyer Kapısı':continue
+   for title,url,city,start,end in links_:
+    if change_title(title):
+     changes.setdefault(name,[]).append(title);continue
+    if ok(url) and not regulation_url(url) and not re.search(NONJOB,norm(title)) and not re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)) and (not end or end>=today):
+     items.setdefault(identity(url),(title,url,city,start,end,name))
+ plans,extra=rss_plan(found.get('Kariyer Kapısı',[]),sources,found,registry)
+ for v,item in extra.items():items[identity(v)]=item
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
+ rows={};metadata={};blocked=0
  with ThreadPoolExecutor(5) as pool:
-  for item,(newrows,readable,miss) in zip(items.values(),pool.map(inspect,items.values())):
-   status[item[-1]]['miss']+=int(not readable)+miss
+  for item,(newrows,readable,miss,meta) in zip(items.values(),pool.map(inspect,items.values())):
+   status[item[-1]]['miss']+=int(not readable)+miss+int(meta.get('unverified_candidates',0)>0)
    read_count+=int(readable)
-   if readable:
-    rows={k:v for k,v in rows.items() if v['url']!=item[1]}
-   for row in newrows:rows[row['id']]=row
- # A new scan with partial sources must never market missing data as no jobs.
- data=dict(version=3,updated=datetime.now(ZoneInfo('Europe/Istanbul')).strftime('%d.%m.%Y %H:%M'),sources=status,rows=list(rows.values()),inspected=len(items),readable=read_count)
+   if readable:metadata[item[1]]=(item[-1],meta)
+   for row in newrows:
+    # An unresolved same-source cancellation/correction must not be represented as an active advert.
+    if any(correction_related(item[0],c,item[-1]) for c in changes.get(item[-1],[])):
+     blocked+=1;status[item[-1]]['miss']+=1;continue
+    rows[row['id']]=row
+ rssstat=status.get('Kariyer Kapısı',{})
+ resolved=0;active=0;unmapped=0
+ for rss,(name,urls,method) in plans.items():
+  if not name:unmapped+=1;continue
+  exact=[v for v,(n,m) in metadata.items() if n==name and rss in m.get('links',set())]
+  corroborated=exact or (urls if method=='seed' and len(urls)==1 else urls if method=='title' and len(urls)==1 else [])
+  valid=[v for v in corroborated if v in metadata and metadata[v][1].get('dates') and metadata[v][1].get('criteria') and not metadata[v][1].get('notjob')]
+  if len(valid)!=1:continue
+  v=valid[0];resolved+=1;active+=int(metadata[v][1]['window']=='active')
+  for row in rows.values():
+   if row['url']==v:row['kariyer']=rss;row['verification']='Kurumun asıl ilanı'
+ rssstat.update(miss=len(plans)-resolved,verified=resolved,active=active,unmapped=unmapped)
+ if len(plans)>resolved:rssstat['error']='Bazı RSS ilanlarının kurum sayfası veya başvuru tarihleri doğrulanamadı'
+ # Strictly publish only currently confirmed active rows; no stale archive on the public feed.
+ unique=deduplicate(rows.values(),sources,registry.get('aliases',{}))
+ data=dict(version=4,updated=datetime.now(ZoneInfo('Europe/Istanbul')).strftime('%d.%m.%Y %H:%M'),sources=status,rows=unique,inspected=len(items),readable=read_count,correctionBlocked=blocked)
  path.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
- print('Kayıt:',len(rows),'Kaynak uyarısı:',sum(bool(v['error'] or v['miss']) for v in status.values()),flush=True)
+ print('RSS kurum doğrulama:',resolved,'/',len(plans),'aktif:',active,'kurumu eşleşmeyen:',unmapped,flush=True)
+ print('Kayıt:',len(unique),'Kaynak uyarısı:',sum(bool(v['error'] or v['miss']) for v in status.values()),flush=True)
 if __name__=='__main__':main()

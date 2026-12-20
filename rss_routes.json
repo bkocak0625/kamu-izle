@@ -1,0 +1,68 @@
+{
+  "seeds": {
+    "f175acc7-8a3a-4916-8ecf-d26c5189ebe1": [
+      "Selçuk Üniversitesi",
+      "https://selcuk.edu.tr/icerik/duyuru/85560/selcuk-universitesi-rektorlugu-sozlesmeli-4b-personel-alim-ilani?culture=tr-TR&ui-culture=tr-TR"
+    ],
+    "7ea1c008-810a-4f76-bd26-a673d1d7ed4c": [
+      "Sivas Bilim ve Teknoloji Üniversitesi",
+      "https://personel.sivas.edu.tr/duyurular/08-12-2026-tarihli-sozlesmeli-personel-alim-ilani-c0d5410579d3542e"
+    ],
+    "c77b691f-b201-4bca-885b-a8fc19ce6b6e": [
+      "Alanya Alaaddin Keykubat Üniversitesi",
+      "https://pdb.alanya.edu.tr/duyuru/sozlesmeli-personel-alim-ilani-3/"
+    ],
+    "1ddda58f-e0b0-4fd3-b59c-9c988e0b7fe5": [
+      "Munzur Üniversitesi",
+      "https://www.munzur.edu.tr/duyurular/sozlesmeli-personel-alim-i-lani"
+    ],
+    "6c29ceff-ac22-42b4-8f81-d71c4cea21d4": [
+      "Atatürk Üniversitesi",
+      "https://atauni.edu.tr/personel-daire-baskanligi/2026/12/14/sozlesmeli-personel-alim-ilani-2026-2/"
+    ],
+    "445bafe2-59af-4147-8dc8-0c895c85c746": [
+      "Gazi Üniversitesi",
+      "https://personel.gazi.edu.tr/view/announcement/327758"
+    ],
+    "378b8c4b-4957-4880-98fb-008725c4f164": [
+      "Nükleer Düzenleme Kurumu",
+      "https://www.ndk.gov.tr/duyurular/nukleer-duzenleme-kurumu-personel-alimi-giris-sinavi-ilani"
+    ],
+    "7022fcd3-a485-44ee-ab68-bb56896925a1": [
+      "Ankara Kalkınma Ajansı",
+      "https://www.ankaraka.org.tr/en/node/5487"
+    ],
+    "6feffd44-bc2b-44ce-99d3-a71e39292cb4": [
+      "İpekyolu Kalkınma Ajansı",
+      "https://ika.org.tr/duyuru/t-c-ipekyolu-kalkinma-ajansi-personel-alim-ilani/935"
+    ]
+  },
+  "aliases": {
+    "Tarım ve Orman Bakanlığı": [
+      "tarim ve orman bakanligi"
+    ],
+    "Kültür ve Turizm Bakanlığı": [
+      "kultur ve turizm bakanligi"
+    ],
+    "Ankara BB": [
+      "ankara buyuksehir belediyesi"
+    ],
+    "Antalya BB": [
+      "antalya buyuksehir belediyesi"
+    ],
+    "Eskişehir BB": [
+      "eskisehir buyuksehir belediyesi"
+    ],
+    "MSB Personel Temin": [
+      "milli savunma bakanligi"
+    ]
+  },
+  "attachments": {
+    "https://pdb.alanya.edu.tr/duyuru/sozlesmeli-personel-alim-ilani-3/": [
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261208-4-9.pdf"
+    ],
+    "https://atauni.edu.tr/personel-daire-baskanligi/2026/12/14/sozlesmeli-personel-alim-ilani-2026-2/": [
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261214-4-7.pdf"
+    ]
+  }
+}
