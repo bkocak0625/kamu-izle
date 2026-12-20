@@ -35,6 +35,18 @@
     "6feffd44-bc2b-44ce-99d3-a71e39292cb4": [
       "İpekyolu Kalkınma Ajansı",
       "https://ika.org.tr/duyuru/t-c-ipekyolu-kalkinma-ajansi-personel-alim-ilani/935"
+    ],
+    "80bfcf58-ee4c-42de-b2e1-55d33812395e": [
+      "Mardin Artuklu Üniversitesi",
+      "https://www.artuklu.edu.tr/tr/personel-daire-baskanligi/duyurular/2026-yili-sozlesmeli-personel-alim-ilani-340578"
+    ],
+    "a2f9194e-d8e2-4525-97a9-452b8e2d2f18": [
+      "Marmara Üniversitesi",
+      "https://pdb.marmara.edu.tr/notice/sozlesmeli-personel-alim-ilani"
+    ],
+    "01f35120-635f-49f9-9d46-3dc18e983087": [
+      "Çanakkale Onsekiz Mart Üniversitesi",
+      "https://personel.comu.edu.tr/arsiv/duyurular/canakkale-onsekiz-mart-universitesi-rektorlugunden-r558.html"
     ]
   },
   "aliases": {
@@ -64,5 +76,56 @@
     "https://atauni.edu.tr/personel-daire-baskanligi/2026/12/14/sozlesmeli-personel-alim-ilani-2026-2/": [
       "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261214-4-7.pdf"
     ]
+  },
+  "notes": {
+    "a2f9194e-d8e2-4525-97a9-452b8e2d2f18": {
+      "note": "Şoför kadrosu için ehliyet ve deneyim aranıyor. Lisans mezunları kabul edilmiyor.",
+      "range": [
+        "2026-12-11",
+        "2026-12-25"
+      ]
+    },
+    "80bfcf58-ee4c-42de-b2e1-55d33812395e": {
+      "note": "Telkari ustası ve tespihçi alımı. Mesleğe özel şartlar bulunuyor.",
+      "range": [
+        "2026-12-15",
+        "2026-12-29"
+      ]
+    },
+    "01f35120-635f-49f9-9d46-3dc18e983087": {
+      "note": "Psikoloji lisansı ve klinik psikolog tescili isteniyor.",
+      "range": [
+        "2026-12-11",
+        "2026-12-25"
+      ]
+    },
+    "c77b691f-b201-4bca-885b-a8fc19ce6b6e": {
+      "note": "BR01 ve BR02 büro kadroları belirli bölümlerle sınırlı. PDR bu bölümler arasında yok.",
+      "range": [
+        "2026-12-08",
+        "2026-12-22"
+      ]
+    },
+    "445bafe2-59af-4147-8dc8-0c895c85c746": {
+      "note": "20 kişilik alımda PDR veya tüm lisans bölümlerine açık idari kadro saptanmadı.",
+      "range": [
+        "2026-12-14",
+        "2026-12-29"
+      ]
+    },
+    "7ea1c008-810a-4f76-bd26-a673d1d7ed4c": {
+      "note": "Teknik ortaöğretim mezuniyeti aranıyor.",
+      "range": [
+        "2026-12-08",
+        "2026-12-22"
+      ]
+    },
+    "6c29ceff-ac22-42b4-8f81-d71c4cea21d4": {
+      "note": "Destek personeli ve klinik psikolog alımı. PDR için uygun kadro saptanmadı.",
+      "range": [
+        "2026-12-14",
+        "2026-12-28"
+      ]
+    }
   }
 }
