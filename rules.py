@@ -53,12 +53,17 @@ def dates(body):
         one=re.match(r'\s*[:\-]?\s*('+D+r')\s*(?:/|,|saat)?\s*([0-2]?\d[:.]\d{2})\s*[-–]\s*([0-2]?\d[:.]\d{2})',chunk)
         if one:
             a=date(one[1]);starts.append(a);ends.append(a);clocks.append((a,one[3].replace('.',':').zfill(5)))
-    for pattern, target in [(r'(?:ilk basvuru tarihi|basvuru baslangic (?:tarihi|tarih ve saati)|baslangic tarihi)',starts),(r'(?:son basvuru (?:tarihi|tarih ve saati)|son basvuru|basvuru bitis (?:tarihi|tarih ve saati)|basvuru son tarihi|muracaat bitis tarihi)',ends)]:
+    for pattern, target in [(r'(?:ilk basvuru tarihi|basvuru (?:baslangic|baslayis)(?: (?:tarihi|tarih ve saati))?|baslangic tarihi)',starts),(r'(?:son basvuru (?:tarihi|tarih ve saati)|son basvuru|basvuru bitis(?: (?:tarihi|tarih ve saati))?|bitis tarihi|basvuru son tarihi|muracaat bitis tarihi)',ends)]:
         for m in re.finditer(pattern+r'[^0-9]{0,25}('+D+r')',s):
             d=date(m[1]);target.append(d)
             if target is ends:
                 cm=re.match(r'\s*(?:tarihinde\s*)?(?:saat\s*)?\(?([0-2]?\d[:.]\d{2})',s[m.end():m.end()+35])
                 if cm:clocks.append((d,cm[1].replace('.',':').zfill(5)))
+    # Explicitly described opening and closing with times, e.g. university notices.
+    for m in re.finditer(r'basvurular(?:i)?[^.]{0,35}?('+D+r')\s*(?:tarihinde|tarihinden)?\s*(?:saat\s*)?([0-2]?\d[:.]\d{2})(?:[^0-9]{0,70})('+D+r')\s*(?:tarihinde)?\s*(?:saat\s*)?([0-2]?\d[:.]\d{2})',s):
+        a,b=date(m[1]),date(m[3])
+        if a and b and a<=b:
+            starts.append(a);ends.append(b);clocks.append((b,m[4].replace('.',':').zfill(5)))
     a,b=set(filter(None,starts)),set(filter(None,ends))
     conflict=len(a)>1 or len(b)>1
     start=next(iter(a)) if len(a)==1 else ''
@@ -133,3 +138,4 @@ def classify(title,body):
     m=re.search(PDR if pdr else OFFICE.replace(r'|\bmemur\b',''),s) or re.search(GENERAL,s) or re.search(r'\bmemur\b',s)
     excerpt=s[max(0,m.start()-50):m.end()+230] if m else s[:250]
     return dict(status='İşçi / şirket' if re.search(r'kurum disi kamu isci|isci alim|surekli isci|gecici isci',s+' '+t) else '4/B' if re.search(r'4\s*/\s*b|4. maddesinin b',s+' '+t) else 'Sözleşmeli' if 'sozlesmeli' in t else 'Statüyü kontrol et',ageMax=None,limits=limits,kind=kinds[0],kinds=kinds,score=score,checks=list(dict.fromkeys(reasons)),excerpt=re.sub(r'\b\d{7,}\b|\S+@\S+','…',excerpt),degree='PDR / ilgili lisans şartı' if pdr else 'Herhangi bir lisans' if general else 'Doğrulanmalı')
+
