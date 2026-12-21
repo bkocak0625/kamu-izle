@@ -100,10 +100,10 @@
   "Marmara Üniversitesi": "https://pdb.marmara.edu.tr/allnotices/",
   "Bursa Teknik Üniversitesi": "https://btu.edu.tr/",
   "Çanakkale Onsekiz Mart Üniversitesi": "https://personel.comu.edu.tr/",
-  "Siber Güvenlik Başkanlığı": "https://siberguvenlik.gov.tr/",
+  "Siber Güvenlik Başkanlığı": "https://siberguvenlik.gov.tr/haberler",
   "Orman Genel Müdürlüğü": "https://www.ogm.gov.tr/tr/duyurular",
-  "Yurtdışı Türkler ve Akraba Topluluklar Başkanlığı": "https://ytb.gov.tr/",
-  "Türkiye Su Enstitüsü": "https://su.gov.tr/",
+  "Yurtdışı Türkler ve Akraba Topluluklar Başkanlığı": "https://www.ytb.gov.tr/duyurular",
+  "Türkiye Su Enstitüsü": "https://www.suen.gov.tr/duyurular",
   "Türk İşbirliği ve Koordinasyon Ajansı Başkanlığı": "https://tika.gov.tr/",
   "Kuzey Anadolu Kalkınma Ajansı": "https://www.kuzka.gov.tr/",
   "Hazine ve Maliye Bakanlığı": "https://www.hmb.gov.tr/kategori/sinav-duyurulari",
@@ -111,5 +111,12 @@
   "Rekabet Kurumu": "https://www.rekabet.gov.tr/tr/Gunceller/1",
   "Sağlık Bakanlığı": "https://yhgm.saglik.gov.tr/",
   "Türkiye Cumhuriyeti Devlet Demiryolları": "https://www.tcdd.gov.tr/duyurular",
-  "Sermaye Piyasası Kurulu": "https://spk.gov.tr/duyurular"
+  "Sermaye Piyasası Kurulu": "https://spk.gov.tr/duyurular",
+  "Devlet Arşivleri Başkanlığı": "https://www.devletarsivleri.gov.tr/Sayfalar/Haberler/Duyurular.aspx",
+  "Trabzon Üniversitesi": "https://personel.trabzon.edu.tr/Duyuru",
+  "Devlet Tiyatroları Genel Müdürlüğü": "https://www.devtiyatro.gov.tr/duyurular",
+  "Bursa Teknik Personel": "https://personel.btu.edu.tr/",
+  "Sağlık Bilgi Sistemleri": "https://sbsgm.saglik.gov.tr/",
+  "Sağlık Teftiş": "https://teftis.saglik.gov.tr/",
+  "Eskişehir BB RSS": "https://www.eskisehir.bel.tr/moduller/rss/rss_duyurular.php"
 }

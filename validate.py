@@ -10,9 +10,13 @@ def verify():
  data=json.loads(raw[12:])
  t=datetime.fromisoformat(data['generated'])
  now=datetime.now(ZoneInfo('Europe/Istanbul'))
- if data['version']!=5 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
+ if data['version']!=6 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
  if not 0<data['readable']<=data['inspected']:raise ValueError('Okunan belge yok')
  sources=data['sources'];seen=set()
+ rss=sources['Kariyer Kapısı']
+ if rss['verified']+len(rss['audit'])!=rss['count']:raise ValueError('Eksik RSS tanı kaydı')
+ if sum(x.get('read',0) for x in sources.values())!=data['readable']:raise ValueError('Okuma sayıları uyuşmuyor')
+ if sum(x.get('inspected',0) for x in sources.values())!=data['inspected']:raise ValueError('Tarama sayıları uyuşmuyor')
  for r in data['rows']+data['notices']:
   if not r['verifiedDates'] or active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])!='active':raise ValueError('Geçersiz tarih')
   if r['id'] in seen:raise ValueError('Tekrarlı kayıt')

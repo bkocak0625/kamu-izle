@@ -47,6 +47,42 @@
     "01f35120-635f-49f9-9d46-3dc18e983087": [
       "Çanakkale Onsekiz Mart Üniversitesi",
       "https://personel.comu.edu.tr/arsiv/duyurular/canakkale-onsekiz-mart-universitesi-rektorlugunden-r558.html"
+    ],
+    "e9394a26-0d25-46ec-8d9f-7ac072c1e6e0": [
+      "Devlet Arşivleri Başkanlığı",
+      "https://www.devletarsivleri.gov.tr/Sayfalar/Haberler/Duyuru.aspx?ID=6355"
+    ],
+    "821e19f7-68cb-4a86-ab43-808a1aa7ee69": [
+      "Bursa Teknik Üniversitesi",
+      "https://depo.btu.edu.tr/img/duyurular/1796886161_a45871d433d8e9280c9e.pdf"
+    ],
+    "324b137e-63a5-49ac-a384-3205bdc9ce21": [
+      "Orman Genel Müdürlüğü",
+      "https://www.ogm.gov.tr/tr/duyurular/tarim-ve-orman-bakanligi-orman-genel-mudurlugu-2026-yili-76-adet-sozlesmeli-koruma-ve-guvenlik-gorevlisi-%28silahli%29-alim-i%CC%87l"
+    ],
+    "4090b0da-b407-421a-945e-53d9400f3571": [
+      "Kuzey Anadolu Kalkınma Ajansı",
+      "https://www.kuzka.gov.tr/news/tc-kuzey-anadolu-kalkinma-ajansi-personel-alim-ilani-472"
+    ],
+    "69b5a525-b69a-4bc9-ae9e-a92c05fc3e9c": [
+      "Yurtdışı Türkler ve Akraba Topluluklar Başkanlığı",
+      "https://www.ytb.gov.tr/haberler/alan-uzmani-alim"
+    ],
+    "0e649e12-a1b8-4d2f-a855-540f983ac98e": [
+      "Türkiye Su Enstitüsü",
+      "https://www.suen.gov.tr/duyurular/sozlesmeli-personel-alimi-ilani-2"
+    ],
+    "6e7b7a06-3751-4f66-9b99-23fc9c452aa6": [
+      "Sağlık Bakanlığı",
+      "https://teftis.saglik.gov.tr/TR-128744/tc-saglik-bakanligi-teftis-kurulu-baskanligi-mufettis-yardimciligi-giris-sinavi-duyurusu.html"
+    ],
+    "45d71c25-ba9a-4c3c-ba52-f008548990c9": [
+      "Hazine ve Maliye Bakanlığı",
+      "https://ms.hmb.gov.tr/uploads/2026/12/Vergi-Mufettis-Yardimciligi-Giris-Sinavi-Ilani-1a14e7b7a356d11d.pdf"
+    ],
+    "3b413041-ee84-4df1-994e-a41d7838ac79": [
+      "Kültür ve Turizm Bakanlığı",
+      "https://pgm.ktb.gov.tr/TR-481221/kapadokya-alan-baskanligi-15-surekli-isci-personel-alim-ilani-hakkinda-duyuru-21122026.html"
     ]
   },
   "aliases": {
@@ -125,6 +161,13 @@
       "range": [
         "2026-12-14",
         "2026-12-28"
+      ]
+    },
+    "e9394a26-0d25-46ec-8d9f-7ac072c1e6e0": {
+      "note": "İstanbul’daki iki büro kadrosu ilanda sayılan fakültelerin mezunlarına açık. PDR bu kapsamda görünmüyor.",
+      "range": [
+        "2026-12-21",
+        "2026-12-31"
       ]
     }
   }

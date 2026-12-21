@@ -12,12 +12,12 @@ header{padding-top:24px}b.logo{background:#fff;padding:8px 14px;border-radius:14
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 </style>
 <header><b class="logo">Kamu<i>İzle</i></b><small id="stamp"></small></header><main>
-<h1>Başvurusu açık kamu ilanları</h1><div class="intro"><p id="summary"></p><p id="profile"></p></div>
+<h1>Başvurusu açık kamu ilanları</h1><div class="intro"><p id="summary"></p><a href="#health" id="detailsLink">Tarama ayrıntılarını incele</a><p id="profile"></p></div>
 <details id="prefs"><summary>Bu cihazdaki puan ve ehliyet filtresi</summary><p class="muted">2026 KPSS puanlarını virgül veya noktayla gir. Bu bilgiler yalnızca bu tarayıcıda saklanır.</p>
 <section><label>P1<br><input inputmode="decimal" id="p1"></label><label>P2<br><input inputmode="decimal" id="p2"></label><label>P3<br><input inputmode="decimal" id="p3"></label><select id="license" aria-label="Ehliyet"><option>Ehliyet belirsiz</option><option>Ehliyet yok</option><option>Ehliyet var</option></select><button class="active" id="set">Kaydet</button></section></details>
 <section><input id="q" placeholder="Kurum, görev veya il ara" aria-label="Ara"><select id="region" aria-label="Bölge"><option>Tüm iller</option><option>Öncelikli iller</option><option>Ankara</option><option>Antalya</option><option>Eskişehir</option><option>Diğer iller</option><option>Yer belirsiz</option></select><select id="kind" aria-label="Alan"><option>Tüm alanlar</option><option>PDR</option><option>İdari</option></select></section>
 <nav id="tabs"></nav><div id="count"></div><div id="list"></div><div id="others"></div>
-<details id="health"><summary>Tarama durumu <small id="stat"></small></summary><p>Rakamlar, filtrelemeden önce incelenen bağlantıları gösterir. Eksik tarama, ilan bulunmadığı anlamına gelmez.</p><div id="sources"></div></details>
+<details id="health"><summary>Tarama durumu <small id="stat"></small></summary><p>Rakamlar, filtrelemeden önce incelenen bağlantıları gösterir. Eksik tarama, ilan bulunmadığı anlamına gelmez.</p><section><input id="sourceSearch" aria-label="Kurum ara" placeholder="Kurum veya hata ara"><select id="sourceMode" aria-label="Kaynak görünümü"><option>Tüm kaynaklar</option><option>Erişim ve liste sorunları</option><option>Eksik belgeler</option><option>Belediyeler</option></select></section><div id="sourceReport"></div><div id="sources"></div><details id="audit"><summary>Kariyer Kapısı doğrulama eksikleri</summary><p class="muted">Bu kayıtlar açık ilan sayısına katılmaz. Kısa kod, tarama günlüğündeki kaydı bulmak içindir.</p><div id="auditRows"></div></details></details>
 <details><summary>Profil ve kullanım</summary><p>Profil, favoriler ve başvuru işaretleri bu tarayıcıda saklanır. Kapanış saati bilinmiyorsa son 48 saat görünümüne dahil edilmez. Kaynak il etiketi yalnızca arama ipucudur. Yalnızca başlangıç ve son tarihi doğrulanmış, halen başvurusu açık ilanlar görüntülenir. Son günün kapanış saati belirsizse kayıt gösterilmez. Favoriler ve başvuru işaretleri yalnızca halen açık ilanlarda görünür. Metin ve OCR taraması hata yapabilir. Başvurmadan önce asıl ilanı kontrol et.</p><label>Profil yükle<input type="file" hidden id="upload" accept=".json"></label> <button id="reset">Profili kaldır</button></details>
 </main><script src="data.js"></script><script>
 const $=id=>document.getElementById(id),D=window.DATA,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),low=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i'),save=()=>localStorage.setItem('ki',JSON.stringify(state)),state=JSON.parse(localStorage.getItem('ki')||'{"fav":{},"applied":{}}'),cities=['Ankara','Antalya','Eskişehir'],tabs=['PDR ve idari','Ek şart kontrolü','Son 48 saat','Favoriler','Başvurdum','Diğer açık alımlar'];let tab=0;
@@ -39,8 +39,29 @@ function otherCard(r){return '<article class="other"><span class="warn">Profil d
 
 const fmt=d=>d?d.split('-').reverse().join('.'):'Belirsiz';
 $('stamp').textContent=D.updated?'v'+(D.version||1)+' · Son tarama '+D.updated:'Henüz taranmadı';
-$('sources').innerHTML=Object.entries(D.sources).map(([k,v])=>'<div><a href="'+esc(v.url)+'">'+esc(k)+'</a> · '+esc(v.count+' bağlantı')+(v.verified!=null?' · '+v.verified+' kurum ilanı ve tarihi doğrulandı · '+v.active+' aktif (tüm unvanlar)':'')+(v.unmapped?' · '+v.unmapped+' kurum eşleştirilemedi':'')+(v.reasons?' · '+esc(Object.entries(v.reasons).map(([k,n])=>k+' ('+n+')').join(' · ')):'')+(v.error?' · '+esc(v.error):'')+(v.miss?' · '+v.miss+' eksik/doğrulanamadı':'')+'</div>').join('')||'Günlük görev henüz çalışmadı.';
-$('stat').textContent=Object.values(D.sources).filter(x=>x.error||x.miss).length+' uyarı'+(D.inspected!=null?' · '+D.readable+'/'+D.inspected+' belge okundu':'');
+$('detailsLink').onclick=()=>{$('health').open=true};
+const feeds=Object.entries(D.sources);
+const missing=(D.sources['Kariyer Kapısı']||{}).audit||[];
+const failures=feeds.filter(([n,v])=>v.error&&!v.count);
+$('stat').textContent=failures.length+' kaynakta erişim veya liste sorunu · '+(D.inspected-D.readable)+' belge okunamadı';
+function report(){
+ const q=low($('sourceSearch').value.trim()),mode=$('sourceMode').selectedIndex;
+ const selected=feeds.filter(([n,v])=>low(n+' '+(v.error||'')+' '+(v.failed||[]).map(x=>x.cause).join(' ')).includes(q)&&[true,!!v.error&&!v.count,!!(v.failed?.length||v.attachmentsOrTables),n.endsWith(' BB')||n.endsWith(' Belediyesi')||n.endsWith('BB RSS')][mode]);
+ $('sourceReport').textContent=selected.length+' kaynak gösteriliyor. Ayrıntı sayıları aynı belgeyi birden çok kez içerebilir.';
+ $('sources').innerHTML=selected.map(([n,v])=>{
+ const lines=[v.count+' bağlantı'];
+ if(v.inspected)lines.push(v.read+'/'+v.inspected+' belge okundu', (v.openRoles||0)+' aday kadro');
+ if(v.verified!=null)lines.push(v.verified+' kurum ve tarih doğrulaması',v.active+' tarama anında açık',v.criteria+' şart metni bulundu');
+ if(v.attachmentsOrTables)lines.push(v.attachmentsOrTables+' eksik ek veya tablo');
+ if(v.uncertain)lines.push(v.uncertain+' kadroda tarih belirsiz');
+ if(v.error)lines.push(v.error);
+ else if(!v.count)lines.push('İncelenen listede ilgili başlık bulunamadı');
+ for(const x of v.failed||[])lines.push(x.cause+' ('+x.ref+')');
+ return '<div><a href="'+esc(v.url)+'" target="_blank" rel="noopener">'+esc(n)+'</a><br><small>'+esc(lines.join(' · '))+'</small></div>'
+ }).join('');
+ $('auditRows').innerHTML=missing.filter(x=>low(x.issuer+' '+x.reason+' '+x.ref).includes(q)).map(x=>'<div>'+esc(x.issuer)+'<br><small>'+esc(x.reason)+' · '+esc(x.ref)+'</small></div>').join('')||'Bu aramayla eşleşen eksik kayıt yok.';
+}
+$('sourceSearch').oninput=$('sourceMode').onchange=report;report();
 function draw(){
 const today=tm.format(new Date()),stale=!D.generated||!Number.isFinite(Date.parse(D.generated))||Date.now()-Date.parse(D.generated)>36*36e5;
 const other=(D.notices||[]).filter(r=>isActive(r,today)&&low([r.title,r.source,r.note].join(' ')).includes(low($('q').value)));
@@ -87,7 +108,7 @@ setInterval(()=>{let m=Math.floor(Date.now()/60000);if(m!==lastMinute||[...D.row
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
 async function refresh(){
  try{const r=await fetch('data.js',{cache:'no-store'});if(!r.ok)return;const t=await r.text();if(!t.startsWith('window.DATA='))return;
- const incoming=JSON.parse(t.slice('window.DATA='.length));if(incoming.version===5&&Date.parse(incoming.generated)>Date.parse(D.generated)){Object.assign(D,incoming);location.reload()}}
+ const incoming=JSON.parse(t.slice('window.DATA='.length));if(incoming.version>=5&&Date.parse(incoming.generated)>Date.parse(D.generated)){Object.assign(D,incoming);location.reload()}}
  catch{}
 }
 if(location.protocol.startsWith('http'))setInterval(refresh,300000);
