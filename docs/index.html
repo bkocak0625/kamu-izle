@@ -21,6 +21,11 @@ header{padding-top:24px}b.logo{background:#fff;padding:8px 14px;border-radius:14
 <details><summary>Profil ve kullanım</summary><p>Profil, favoriler ve başvuru işaretleri bu tarayıcıda saklanır. Kapanış saati bilinmiyorsa son 48 saat görünümüne dahil edilmez. Kaynak il etiketi yalnızca arama ipucudur. Yalnızca başlangıç ve son tarihi doğrulanmış, halen başvurusu açık ilanlar görüntülenir. Son günün kapanış saati belirsizse kayıt gösterilmez. Favoriler ve başvuru işaretleri yalnızca halen açık ilanlarda görünür. Metin ve OCR taraması hata yapabilir. Başvurmadan önce asıl ilanı kontrol et.</p><label>Profil yükle<input type="file" hidden id="upload" accept=".json"></label> <button id="reset">Profili kaldır</button></details>
 </main><script src="data.js"></script><script>
 const $=id=>document.getElementById(id),D=window.DATA,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),low=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i'),save=()=>localStorage.setItem('ki',JSON.stringify(state)),state=JSON.parse(localStorage.getItem('ki')||'{"fav":{},"applied":{}}'),cities=['Ankara','Antalya','Eskişehir'],tabs=['PDR ve idari','Ek şart kontrolü','Son 48 saat','Favoriler','Başvurdum','Diğer açık alımlar'];let tab=0;
+// The morning scan may precede the start time of today's applications.
+for(const k of ['rows','notices'])if(D.timed?.[k]?.length){
+ D[k].push(...D.timed[k]);
+ D[k].sort((a,b)=>(a.end+(a.clock||'23:59')).localeCompare(b.end+(b.clock||'23:59')))
+}
 const tm=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'});
 const clock=(d,c)=>Date.parse(d+'T'+c+(c.length===5?':00':'')+'+03:00');
 function isActive(r,today){
@@ -59,17 +64,17 @@ function report(){
  for(const x of v.failed||[])lines.push(x.cause+' ('+x.ref+')');
  return '<div><a href="'+esc(v.url)+'" target="_blank" rel="noopener">'+esc(n)+'</a><br><small>'+esc(lines.join(' · '))+'</small></div>'
  }).join('');
- $('auditRows').innerHTML=missing.filter(x=>low(x.issuer+' '+x.reason+' '+x.ref).includes(q)).map(x=>'<div>'+esc(x.issuer)+'<br><small>'+esc(x.reason)+' · '+esc(x.ref)+'</small></div>').join('')||'Bu aramayla eşleşen eksik kayıt yok.';
+ $('auditRows').innerHTML=missing.filter(x=>low(x.issuer+' '+x.reason+' '+x.ref).includes(q)).map(x=>'<div>'+esc(x.issuer)+'<br><small>'+esc(x.reason)+(x.secondary?' · SBB’de aynı kurumun tarihli ilanı var, eşleşme kesinleşmedi':'')+' · '+esc(x.ref)+'</small></div>').join('')||'Bu aramayla eşleşen eksik kayıt yok.';
 }
 $('sourceSearch').oninput=$('sourceMode').onchange=report;report();
 function draw(){
 const today=tm.format(new Date()),stale=!D.generated||!Number.isFinite(Date.parse(D.generated))||Date.now()-Date.parse(D.generated)>36*36e5;
-const other=(D.notices||[]).filter(r=>isActive(r,today)&&low([r.title,r.source,r.note].join(' ')).includes(low($('q').value)));
+const other=stale?[]:(D.notices||[]).filter(r=>isActive(r,today)&&low([r.title,r.source,r.note].join(' ')).includes(low($('q').value)));
 const rss=D.sources['Kariyer Kapısı']||{};
 $('summary').textContent=stale?'Güncel tarama doğrulanamadı. Eski kayıtlar gizlendi.':D.readable+' / '+D.inspected+' belge okundu. Kariyer Kapısı üzerinden bulunan '+(rss.count||0)+' ilanın '+(rss.verified||0)+' tanesinde kurum ve başvuru tarihleri doğrulandı.';
 $('others').innerHTML='';
 $('region').disabled=$('kind').disabled=tab===5;
-if(stale){$('count').textContent='';$('list').innerHTML='';return}
+if(stale){$('tabs').innerHTML='';$('count').textContent='';$('list').innerHTML='';return}
 
 let p=state.profile,groups=[[],[],[],[],[],[]],total=0;
 $('profile').textContent=p?'PDR ve idari kadrolar · 2026 KPSS P3 '+p.P3.toLocaleString('tr',{maximumFractionDigits:5})+(p.residence?' · '+p.residence:''):'Puan filtresi kapalı. Puanlarını bu cihazda kaydedebilirsin.';
@@ -104,11 +109,11 @@ $('upload').onchange=async e=>{try{let p=JSON.parse(await e.target.files[0].text
 $('reset').onclick=()=>{delete state.profile;save();fields();draw()};
 fields();draw();
 let lastMinute=Math.floor(Date.now()/60000);
-setInterval(()=>{let m=Math.floor(Date.now()/60000);if(m!==lastMinute||[...D.rows,...(D.notices||[])].some(r=>r.clock?.length===8&&Math.abs(clock(r.end,r.clock)-Date.now())<=1050)){lastMinute=m;draw()}},1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+setInterval(()=>{let m=Math.floor(Date.now()/60000);if(m!==lastMinute||[...D.rows,...(D.notices||[])].some(r=>(r.clock?.length===8&&Math.abs(clock(r.end,r.clock)-Date.now())<=1050)||(r.opening?.length===8&&Math.abs(clock(r.start,r.opening)-Date.now())<=1050))){lastMinute=m;draw()}},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();if(location.protocol.startsWith('http'))refresh()}});
 async function refresh(){
  try{const r=await fetch('data.js',{cache:'no-store'});if(!r.ok)return;const t=await r.text();if(!t.startsWith('window.DATA='))return;
- const incoming=JSON.parse(t.slice('window.DATA='.length));if(incoming.version>=5&&Date.parse(incoming.generated)>Date.parse(D.generated)){Object.assign(D,incoming);location.reload()}}
+ const incoming=JSON.parse(t.slice('window.DATA='.length));if(incoming.version>=5&&Date.parse(incoming.generated)>Date.parse(D.generated)){const fresh=new URL(location.href);fresh.searchParams.set('v',Date.parse(incoming.generated));if(fresh.href!==location.href)location.replace(fresh.href)}}
  catch{}
 }
 if(location.protocol.startsWith('http'))setInterval(refresh,300000);
