@@ -1,6 +1,6 @@
 """Application dates are extracted from labelled application text only."""
 import re
-from rules import D, date, norm, dates as legacy
+from rules import D, MONTHS, date, norm, dates as legacy
 from datetime import datetime
 
 TIME=r'(?:[01]?\d|2[0-3])[:.]\d{2}(?![.\d])'
@@ -17,9 +17,27 @@ def time_after(s):
  s=re.sub(r'^(\s*saat\s*:?\s*\d{1,2}[:.]\d{2})[:.]\d{2}\b',r'\1',s)
  m=re.match(r"\s*(?:tarih(?:i|inde|inden)?\s*)?[( ]*(?:saat(?:i)?\s*[:]?\s*)?[( ]*("+TIME+r")",s)
  return m[1].replace('.',':').zfill(5) if m else ''
+# Enumerated consecutive days sharing a month/year (e.g. 21-22-23-24/12/2026).
+# Expand the whole list before the ordinary range parser can mistake its last
+# two days for the opening and closing dates.
+DAY_LIST=re.compile(r'(?<![\d./-])(?P<days>\d{1,2}(?:\s*-\s*\d{1,2}){2,})(?:\s*[/.-]\s*|\s+)(?:(?P<month>\d{1,2})\s*[/.-]\s*|(?P<monthname>'+ '|'.join(MONTHS)+r')\s+)(?P<year>20\d{2})(?!\d)')
+def expand_day_lists(s):
+ def replace(m):
+  days=list(map(int,re.findall(r'\d+',m['days'])))
+  month=int(m['month']) if m['month'] else MONTHS.index(m['monthname'])+1
+  year=int(m['year'])
+  if days!=list(range(days[0],days[-1]+1)):
+   return ' belirsiz tarih listesi '
+  try:
+   start=datetime(year,month,days[0]).strftime('%d.%m.%Y')
+   end=datetime(year,month,days[-1]).strftime('%d.%m.%Y')
+  except ValueError:
+   return ' belirsiz tarih listesi '
+  return start+' - '+end
+ return DAY_LIST.sub(replace,s)
 def period(body):
  s=re.sub(DAYS,' ',norm(body).replace('[',' ').replace(']',' ').replace('|',' '))
- s=re.sub(r'\s+',' ',s)
+ s=expand_day_lists(re.sub(r'\s+',' ',s))
  # Split out the interview and exam periods before searching.
  starts=set();ends=set();opening=set();closing=set()
  def add(a,b,o='',c=''):
