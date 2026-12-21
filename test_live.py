@@ -65,3 +65,32 @@ class Live(TestCase):
   with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'KAMU_CACHE':tmp}), patch('scan.pdf',return_value='duyuru metni') as read:
    for b in [b'original',b'original',b'changed']:scan.extract_pdf(b)
    self.assertEqual(read.call_count,2)
+ def test_same_day_timer(self):
+  now=datetime.fromisoformat('2026-12-21T07:37:00')
+  for end,closing,opening,conflict,expected in [
+   ('2026-12-21','13:00','09:00',False,True),
+   ('2026-12-21','09:00','09:00',False,False),
+   ('2026-12-21','','09:00',False,False),
+   ('2026-12-22','','14:00',False,True),
+   ('2026-12-22','','14:00',True,False),
+   ('2026-12-22','','29:00',False,False),
+   ('2026-12-22','','',False,False)]:
+   self.assertEqual(scan.later_today('2026-12-21',end,closing,conflict,now,opening),expected)
+ def test_portal_variants(self):
+  original='https://kariyerkapisi.gov.tr/IlanDetay?i=ab-cd'
+  other='https://kariyerkapisi.gov.tr/Ilanlar/UyeIlanDetay?ref=1&amp;i=AB-CD'
+  self.assertEqual(scan.portal_links(original+' '+other),{original})
+  self.assertFalse(scan.portal_links(other.replace('tr/','tr.example.com/')))
+ def test_authorized_attachment(self):
+  parent='https://www.ytb.gov.tr/haberler/ilan'
+  url='https://dkp.blob.core.windows.net/kurumsal-multimedia/ilan.pdf'
+  self.assertTrue(scan.ytb_attachment(parent,url))
+  self.assertFalse(scan.ytb_attachment('https://example.gov.tr/',url))
+  self.assertFalse(scan.ytb_attachment(parent,url.replace('ilan','..%2Filan')))
+  self.assertFalse(scan.ytb_attachment(parent,url.replace('.net/','.net.example.org/')))
+  self.assertFalse(scan.ok(url))
+ def test_reserve_list(self):
+  self.assertFalse(scan.recruitment_title('Sözleşmeli Personel Alım İlanı (10.Yedek Liste)'))
+  self.assertTrue(scan.recruitment_title('Sözleşmeli Personel Alım İlanı'))
+ def test_temp_error(self):
+  self.assertIn('503',scan.reason(scan.requests.exceptions.RetryError('too many 503 error responses')))

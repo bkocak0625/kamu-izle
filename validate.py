@@ -2,7 +2,7 @@
 import json,sys,os
 from pathlib import Path
 from datetime import datetime, timedelta
-from scan import active_window,ok,source_domain,ZoneInfo
+from scan import later_today,active_window,ok,source_domain,ZoneInfo
 
 def verify():
  raw=Path('docs/data.js').read_text()
@@ -10,15 +10,16 @@ def verify():
  data=json.loads(raw[12:])
  t=datetime.fromisoformat(data['generated'])
  now=datetime.now(ZoneInfo('Europe/Istanbul'))
- if data['version']!=6 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
+ if data['version']!=7 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
  if not 0<data['readable']<=data['inspected']:raise ValueError('Okunan belge yok')
  sources=data['sources'];seen=set()
  rss=sources['Kariyer Kapısı']
  if rss['verified']+len(rss['audit'])!=rss['count']:raise ValueError('Eksik RSS tanı kaydı')
  if sum(x.get('read',0) for x in sources.values())!=data['readable']:raise ValueError('Okuma sayıları uyuşmuyor')
  if sum(x.get('inspected',0) for x in sources.values())!=data['inspected']:raise ValueError('Tarama sayıları uyuşmuyor')
- for r in data['rows']+data['notices']:
-  if not r['verifiedDates'] or active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])!='active':raise ValueError('Geçersiz tarih')
+ timed=data['timed']['rows']+data['timed']['notices']
+ for r in data['rows']+data['notices']+timed:
+  if not r['verifiedDates'] or not (later_today(r['start'],r['end'],r['clock'],False,t,r['opening']) if r in timed else active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])=='active'):raise ValueError('Geçersiz tarih')
   if r['id'] in seen:raise ValueError('Tekrarlı kayıt')
   seen.add(r['id'])
   if not ok(r['url']) or any(r.get(k) and not ok(r[k]) for k in ('apply','kariyer','document')):raise ValueError('Resmî bağlantı eksik')
