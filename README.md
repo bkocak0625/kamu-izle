@@ -21,3 +21,9 @@ Kapsam tüm kamu sitelerini garanti etmez. Kapalı sayfalar, eksik ekler, tarama
 ## Kontrol
 
 Python 3.12 ile bağımlılıklar ve sistem paketleri .github/workflows/daily.yml içinde yer alır. Testler için python -m unittest -v, tam tarama için python scan.py ve yayın kontrolü için python validate.py çalıştırılır. Yayına yalnızca docs klasörü çıkar.
+
+## Sürüm 6
+
+Tarama ayrıntılarında kaynak adına ve hata türüne göre arama yapılabilir. Kaynak sayfasına erişim, belge okuma, ek veya tablo hataları ve Kariyer Kapısı eşleşme sorunları ayrı izlenir. Eksik kaydın kısa kodunu GitHub Actions günlüğünde arayabilirsin. Kaynak başına aday sayısı kişisel filtreler ve son birleştirme öncesindedir.
+
+PDF dosyaları her taramada yeniden indirilir. Aynı içeriğin okunmuş metin ve tablo sonuçları GitHub Actions önbelleğinde yeniden kullanılabilir. Bu klasör siteye yüklenmez. Değişen belge yeniden işlenir. Kaynak sayfası veya başvuru dönemi doğrulanamadığında eski bir eşleşme otomatik taşınmaz.
