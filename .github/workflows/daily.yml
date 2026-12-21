@@ -31,6 +31,14 @@ jobs:
           pip install lxml requests
           python -m unittest -v
           python validate.py --check
+      - name: Önceden okunan PDF metinleri
+        if: github.event_name != 'push' || steps.check.outputs.ready != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .kamu-cache
+          key: pdf-v6-${{ hashFiles('documents.py', 'positions.py', 'scan.py') }}-${{ github.run_id }}
+          restore-keys: |
+            pdf-v6-${{ hashFiles('documents.py', 'positions.py', 'scan.py') }}-
       - name: Kurum sitelerini tara
         if: github.event_name != 'push' || steps.check.outputs.ready != 'true'
         env:
