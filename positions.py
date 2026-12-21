@@ -2,7 +2,7 @@
 import re
 from decimal import Decimal
 from rules import norm, PDR, GENERAL, SKIP, NONJOB, RECRUIT
-ROLE=r'buro ve saha destek iscisi|egitmen|koordinator|rehberlik uzmani|destek personeli \(buro gorevlisi\)|destek personeli \(buro personeli\)|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani|psikolojik danisman(?:lik)?|rehber ogretmen|psikolog|yurt yonetim personeli|buro personeli|buro memuru|buro elemani|buro gorevlisi|buro iscisi|veri hazirlama ve kontrol isletmeni|vhki|bilgisayar isletmeni|zabit kati[bp]i|idari personel|idari gorevli|ofis personeli|ofis elemani|sekreter|(?:ambar |vezne |tahsilat )?memur'
+ROLE=r'alan uzmani|uzman yardimcisi|uzman|danisman|sosyal hizmet personeli|egitim personeli|buro ve saha destek iscisi|egitmen|koordinator|rehberlik uzmani|destek personeli \(buro gorevlisi\)|destek personeli \(buro personeli\)|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani|psikolojik danisman(?:lik)?|rehber ogretmen|psikolog|yurt yonetim personeli|buro personeli|buro memuru|buro elemani|buro gorevlisi|buro iscisi|veri hazirlama ve kontrol isletmeni|vhki|bilgisayar isletmeni|zabit kati[bp]i|idari personel|idari gorevli|ofis personeli|ofis elemani|sekreter|(?:ambar |vezne |tahsilat )?memur'
 OTHER=r'(?:zabita|itfaiye|infaz ve koruma|uzman(?: yardimcisi)?|muhendis|tekniker|teknisyen|hemsire|doktor|akademik personel|ogretim uyesi|arastirma gorevlisi|profesor|docent|guvenlik gorevlisi|destek personeli|sofor|asci|temizlik personeli)'
 ROLEFULL=re.compile(r'^(?:'+ROLE+r')(?:\s*\([^)]*\))*(?:\s+(?:kadin|erkek|kadin/erkek|erkek/kadin))?$')
 DEGREE=r'(?:mezun|diploma|lisans|universite|yuksekogretim|\b(?:4001|4133)\b)'
@@ -29,7 +29,7 @@ def degree_kind(criteria):
   if not broad and re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
   return 'İdari'
  # Generic bare "lisans mezunu" only when it is an entire qualification clause.
- if any(re.fullmatch(r'(?:en az )?(?:dort yillik )?lisans mezunu (?:olmak|olmasi)',norm(c).strip(' .-')) for c in re.split(r'[;\n•]',criteria)):return 'İdari'
+ if any(re.fullmatch(r'(?:en az )?(?:(?:dort|4) yillik )?(?:lisans|universite|fakulte|yuksekogretim) mezunu (?:olmak|olmasi)',norm(c).strip(' .-')) for c in re.split(r'[;\n•]',criteria)):return 'İdari'
  return ''
 def score_info(s,common='',exam_year='2026'):
  n=norm(s); c=norm(common)
@@ -70,20 +70,15 @@ def classify_position(role,criteria,common='',exam_year='2026',generalized=False
  if not kind:return None
  if not r:
   # PDR admission or the explicit 4001 code can appear under non-standard titles.
-  if not generalized or not (kind=='PDR' or re.search(r'\b4001\b',norm(criteria))) or not re.search(r'[a-z]',norm(role)) or len(role)>100:return None
+  if not generalized or not re.search(r'[a-z]',norm(role)) or len(role)>100:return None
   r=norm(role)
- if kind=='İdari' and not (generalized and re.search(r'\b4001\b',norm(criteria))) and re.search(r'egitmen|koordinator|rehberlik uzmani|psikolog|psikolojik danisman|rehber ogretmen|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani',r):return None
+ if kind=='İdari' and not generalized and re.search(r'egitmen|koordinator|rehberlik uzmani|psikolog|psikolojik danisman|rehber ogretmen|aile sosyal destek personeli|sosyal calismaci|sosyal hizmet uzmani',r):return None
  # PDR degree may qualify for a listed administrative role as well.
  info=score_info(criteria,common,exam_year)
- if info is None:return None
+ if info is None:
+  if not generalized:return None
+  info=('KPSS şartı ilan metninden kontrol edilmeli',{},['KPSS türünü asıl ilandan kontrol et'])
  score,limits,checks=info; n=norm(criteria)
- if generalized and exam_year is None:
-  current=score_info(criteria,common,'2026')
-  if current is None:
-   checks.append('KPSS yılı veya türü 2026 lisans puanıyla uyuşmuyor')
-   limits={}
-  else:limits=current[1]
-  if re.search(r'\b(?:p93|p94)\b',n) and not re.search(r'\bp[123]\b',n):return None
  for pat,label in EXTRA:
   if re.search(pat,n):checks.append(label)
  required=[]
