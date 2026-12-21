@@ -292,12 +292,13 @@ def links(name,u,errors):
    title=txt(l);start,end=range_sbb(title)
    if (candidate_title(title) or recruitment_title(title)) and not re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)):yield title,urljoin(u,l.get('href')),'',start,end
  elif name.startswith('İŞKUR'):
-  pages=[(u,'',a)]
+  pages=[]
   for g in a.xpath('//*[@data-iladi and @data-count]'):
    if not g.get('data-count','').isdigit() or int(g.get('data-count'))==0:continue
-   city=g.get('data-iladi')
+   city=next((c for c in TARGET_CITIES if norm(c)==norm(g.get('data-iladi',''))),'')
+   if not city:continue
    pages.append((u+'?'+urlencode(dict(idId=g.get('id'),il=city)),city,None))
-  pages.sort(key=lambda p:p[1] not in ('Ankara','Antalya','Eskişehir'))
+  if not pages and not a.xpath('//*[@data-iladi and @data-count]'):errors.append('İl seçimi okunamadı')
   for v,city,page in pages:
    if page is None:
     try:page=doc(get(v))
@@ -309,10 +310,10 @@ def links(name,u,errors):
     if len(td)<2:errors.append('satır');continue
     title=txt(td[1])+' · '+txt(td[0]).split('(')[0].strip()
     listed=date(txt(td[0]))
-   # Midnight removal marks the end of the preceding calendar day.
-   if listed and re.search(r'\b00:00(?::00)?\b',txt(td[0])):
-    listed=(Day.fromisoformat(listed)-timedelta(days=1)).isoformat()
-   yield title,urljoin(v,l.get('data-file-url')),city,'',listed
+    # Midnight removal marks the end of the preceding calendar day.
+    if listed and re.search(r'\b00:00(?::00)?\b',txt(td[0])):
+     listed=(Day.fromisoformat(listed)-timedelta(days=1)).isoformat()
+    yield title,urljoin(v,l.get('data-file-url')),city,'',listed
  elif name.startswith('Resmî Gazete'):
   # The official index links to separate documents with institution names only.
   rows=a.xpath('//a[contains(translate(@href,"PDF","pdf"),".pdf")]')
@@ -437,6 +438,32 @@ def later_today(a,b,clock,conflict,at,opening):
 
 def identity(u):return hashlib.sha256(urldefrag(u)[0].encode()).hexdigest()[:18]
 PROVINCES=json.loads(Path('provinces.json').read_text())
+TARGET_CITIES=('Ankara','Antalya','Eskişehir')
+DISTRICTS={
+ 'Ankara':'Akyurt Altındağ Ayaş Bala Beypazarı Çamlıdere Çankaya Çubuk Elmadağ Etimesgut Evren Gölbaşı Güdül Haymana Kahramankazan Kalecik Keçiören Kızılcahamam Mamak Nallıhan Polatlı Pursaklar Sincan Şereflikoçhisar Yenimahalle'.split(),
+ 'Antalya':'Akseki Aksu Alanya Demre Döşemealtı Elmalı Finike Gazipaşa Gündoğmuş İbradı Kaş Kemer Kepez Konyaaltı Korkuteli Kumluca Manavgat Muratpaşa Serik'.split(),
+ 'Eskişehir':'Alpu Beylikova Çifteler Günyüzü Han İnönü Mahmudiye Mihalgazi Mihalıççık Odunpazarı Sarıcakaya Seyitgazi Sivrihisar Tepebaşı'.split()
+}
+# District names that repeat outside the focus provinces need a province or explicit local source.
+AMBIGUOUS_DISTRICTS={'aksu','kemer','golbasi','inonu','han','evren','tepebasi'}
+def target_place(body,location='',sourcecity='',name=''):
+ city,district=job_location(body,location)
+ if city:
+  if city in DISTRICTS:
+   n=norm(location or ' '.join(re.findall(r'(?im)(?:görev yeri|görev yapılacak yer|çalışma yeri|çalışma adresi|istihdam yeri|görev yapılacak il|istihdam edileceği il)\s*[:\-]\s*([^\n;]+)',body)))
+   ds=[d for d in DISTRICTS[city] if re.search(r'(?<![a-z])'+re.escape(norm(d))+r'(?![a-z])',n)]
+   if len(ds)==1:district=ds[0]
+  return city,district
+ # District-only explicit workplace fields are enough where unambiguous.
+ loc=location or ' '.join(re.findall(r'(?im)(?:görev yeri|görev yapılacak yer|çalışma yeri|çalışma adresi|istihdam yeri|görev yapılacak il|istihdam edileceği il)\s*[:\-]\s*([^\n;]+)',body))
+ n=norm(loc)
+ if any(re.search(r'(?<![a-z])'+re.escape(norm(p))+r'(?![a-z])',n) for p in PROVINCES):return '',''
+ for c,ds in DISTRICTS.items():
+  for d in ds:
+   if re.search(r'(?<![a-z])'+re.escape(norm(d))+r'(?![a-z])',n) and (norm(d) not in AMBIGUOUS_DISTRICTS or sourcecity==c):
+    return c,d
+ return '',''
+
 def job_location(body,location=''):
  # Only actual workplace fields; office address, exam venue and issuer are not evidence.
  if not location:
@@ -503,9 +530,9 @@ def inspect(item):
   if miss:result['checks'].append('Bazı ilan ekleri okunamadı')
   # Common conditions may apply to all rows; never assume they are fulfilled.
   result['notice']='Genel şartlar ve varsa düzeltme ilanını kontrol et.'
-  city,district=job_location(criteria,location)
+  city,district=target_place(criteria,location,sourcecity,name)
   if not city and len(all_candidates)==1:
-   city,district=job_location(body)
+   city,district=target_place(body,sourcecity=sourcecity,name=name)
   if not city:result['checks'].append('Görev yeri doğrulanmalı')
   if name=='İŞKUR işçi':result['status']='İşçi / şirket'
   apply=''
@@ -516,7 +543,7 @@ def inspect(item):
   uid=identity(anchor+'?position='+norm(code or result['role']+' '+criteria))
   result['excerpt']=re.sub(r'\b\d{7,}\b|\S+@\S+','…',result['excerpt'])
   if name=='SBB':result['checks'].append('SBB ilan bağlantısı geçici olabilir. Kurum duyurusunu kontrol et.')
-  results.append(dict(result,clock=clock,opening=opening,positionCode=code,title=title[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=8,verifiedDates=True,seen=today))
+  results.append(dict(result,clock=clock,opening=opening,positionCode=code,title=title[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=9,verifiedDates=True,seen=today))
  return results,True,miss,meta
 
 def reason(e):
@@ -588,6 +615,7 @@ def main():
    original=next((t for t,u,*_ in found.get(item[-1],[]) if u==item[1]),item[0])
    if any(correction_related(original,c,item[-1]) for c in changes.get(item[-1],[])):
     blocked+=1;status[item[-1]]['miss']+=1;excluded.add(item[1]);continue
+   newrows=[r for r in newrows if r.get('city') in TARGET_CITIES]
    st['openRoles']=st.get('openRoles',0)+len(newrows)
    metadata[item[1]]=(item[-1],meta)
    for row in newrows:
@@ -654,12 +682,12 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
   notices.append(dict(id=identity(v),source=name,url=v,kariyer=rss,city=m.get('city',''),district=m.get('district',''),sourceCity=m.get('sourceCity',''),title=titles.get(rss,m['title']).split(' - ',1)[-1][:170],start=m['start'],end=m['end'],clock=m['clock'],opening=m['opening'],verifiedDates=True,note=note,complete=bool(m['criteria'] and not m['missing']),document=next(iter(registry.get('attachments',{}).get(v,[])),'') if not m['missing'] else ''))
  stats.update(miss=len(plans)-resolved,verified=resolved,active=active,criteria=criteria,reasons=dict(reasons),audit=audit)
  if reasons and not stats.get('error'):stats['error']='Bazı kurum kayıtları doğrulanamadı'
- unique=deduplicate([r for r in rows.values() if eligible(r) and r['url'] not in excluded],sources,registry.get('aliases',{}))
+ unique=deduplicate([r for r in rows.values() if eligible(r) and r['url'] not in excluded and r.get('city') in TARGET_CITIES and r.get('kind') in ('PDR','İdari')],sources,registry.get('aliases',{}))
  order=lambda r:(r['end'],r['clock'] or '23:59',r['source'])
- timed={'rows':[r for r in unique if not opened(r)],'notices':[r for r in notices if not opened(r)]}
+ timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
- notices=[r for r in notices if opened(r)]
- data=dict(version=8,timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ notices=[]
+ data=dict(version=9,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  path.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
  print('RSS kurum doğrulama:',resolved,'/',len(plans),'aktif:',active,'nedenler:',dict(reasons),flush=True)

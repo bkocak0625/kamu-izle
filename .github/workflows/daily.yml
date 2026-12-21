@@ -19,7 +19,6 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 85
-    environment: github-pages
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -63,4 +62,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+  deploy:
+    needs: scan
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - name: Yayın dosyalarının hazırlanmasını bekle
+        run: sleep 12
       - uses: actions/deploy-pages@v4
+        id: publish
+        continue-on-error: true
+      - name: Yayınlama işlemini yeniden dene
+        if: steps.publish.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/deploy-pages@v4
+        if: steps.publish.outcome == 'failure'
