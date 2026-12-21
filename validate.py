@@ -2,7 +2,7 @@
 import json,sys,os
 from pathlib import Path
 from datetime import datetime, timedelta
-from scan import later_today,active_window,ok,source_domain,ZoneInfo
+from scan import TARGET_CITIES,later_today,active_window,ok,source_domain,ZoneInfo
 
 def verify():
  raw=Path('docs/data.js').read_text()
@@ -10,15 +10,17 @@ def verify():
  data=json.loads(raw[12:])
  t=datetime.fromisoformat(data['generated'])
  now=datetime.now(ZoneInfo('Europe/Istanbul'))
- if data['version']!=8 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
+ if data['version']!=9 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
  if not 0<data['readable']<=data['inspected']:raise ValueError('Okunan belge yok')
  sources=data['sources'];seen=set()
  rss=sources['Kariyer Kapısı']
  if rss['verified']+len(rss['audit'])!=rss['count']:raise ValueError('Eksik RSS tanı kaydı')
  if sum(x.get('read',0) for x in sources.values())!=data['readable']:raise ValueError('Okuma sayıları uyuşmuyor')
  if sum(x.get('inspected',0) for x in sources.values())!=data['inspected']:raise ValueError('Tarama sayıları uyuşmuyor')
- timed=data['timed']['rows']+data['timed']['notices']
+ if data.get('scope')!=list(TARGET_CITIES) or data['notices'] or data['timed']['notices']:raise ValueError('Üç il kapsamı dışında veri')
+ timed=data['timed']['rows']
  for r in data['rows']+data['notices']+timed:
+  if r.get('city') not in TARGET_CITIES or r.get('kind') not in ('PDR','İdari'):raise ValueError('İl veya mezuniyet kapsamı dışında ilan')
   if not r['verifiedDates'] or not (later_today(r['start'],r['end'],r['clock'],False,t,r['opening']) if r in timed else active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])=='active'):raise ValueError('Geçersiz tarih')
   if r['id'] in seen:raise ValueError('Tekrarlı kayıt')
   seen.add(r['id'])
