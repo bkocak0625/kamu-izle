@@ -8,6 +8,20 @@ import scan
 class Live(TestCase):
  def test_dated_brackets(self):
   self.assertEqual(period("Başvuru Tarihleri: [15/12/2026] – [29/12/2026] Başvurular, başlangıç tarihinde saat 09:00 itibarıyla başlayıp bitiş tarihinde saat 13:00 'te sona erecektir."),('2026-12-15','2026-12-29','13:00',False,'09:00'))
+ def test_enumerated_days(self):
+  for value in ("21-22-23-24/12/2026","21-22-23-24 12/2026","21-22-23-24 Aralık 2026"):
+   with self.subTest(value=value):
+    self.assertEqual(period("Başvuru Tarihleri: "+value+" Saat: 17:00"),('2026-12-21','2026-12-24','17:00',False,''))
+ def test_enumerated_days_repeated_closing(self):
+  body="Başvuru Tarihleri: 21-22-23-24 12/2026. Başvuru Tarihleri: 21-22-23-24/12/2026. Başvurular online alınmayacak olup şahsen ilgili vakfa ilan tarihinin bitiş tarihi olan 21-22-23-24/12/2026 Saat: 17:00'ye kadar yüz yüze yapılacaktır."
+  self.assertEqual(period(body),('2026-12-21','2026-12-24','17:00',False,''))
+  self.assertEqual(scan.active_window(*period(body)[:4],datetime.fromisoformat('2026-12-21T15:00:00')),'active')
+ def test_invalid_enumerated_days(self):
+  for value in ("21-23-24/12/2026","29-30-31/02/2026","24-23-22/12/2026"):
+   with self.subTest(value=value):
+    self.assertFalse(period("Başvuru Tarihleri: "+value)[0])
+ def test_enumerated_days_not_exam(self):
+  self.assertFalse(period("İlan tarihleri: 21-22-23-24/12/2026 sözlü sınav 21-22-23-24/12/2026")[0])
  def test_range(self):
   self.assertEqual(period("Başvurular 08/12/2026 tarihinde saat 09.00’da başlayacak olup, 22/12/2026 tarihinde saat 13:00’te sona erecektir."),('2026-12-08','2026-12-22','13:00',False,'09:00'))
  def test_last_day(self):
