@@ -13,14 +13,14 @@ header{padding-top:24px}b.logo{background:#fff;padding:8px 14px;border-radius:14
 </style>
 <header><b class="logo">Kamu<i>İzle</i></b><small id="stamp"></small></header><main>
 <h1>Başvurusu açık kamu ilanları</h1><div class="intro"><p id="summary"></p><a href="#health" id="detailsLink">Tarama ayrıntılarını incele</a><p id="profile"></p></div>
-<details id="prefs"><summary>Bu cihazdaki puan ve ehliyet filtresi</summary><p class="muted">2026 KPSS puanlarını virgül veya noktayla gir. Bu bilgiler yalnızca bu tarayıcıda saklanır.</p>
+<details id="prefs"><summary>İsteğe bağlı kişisel şart karşılaştırması</summary><p class="muted">2026 KPSS puanlarını virgül veya noktayla gir. Bu bilgiler yalnızca bu tarayıcıda saklanır. Hiçbir PDR veya 4001 ilanı puan ya da ek şart nedeniyle gizlenmez.</p>
 <section><label>P1<br><input inputmode="decimal" id="p1"></label><label>P2<br><input inputmode="decimal" id="p2"></label><label>P3<br><input inputmode="decimal" id="p3"></label><select id="license" aria-label="Ehliyet"><option>Ehliyet belirsiz</option><option>Ehliyet yok</option><option>Ehliyet var</option></select><button class="active" id="set">Kaydet</button></section></details>
-<section><input id="q" placeholder="Kurum, görev veya il ara" aria-label="Ara"><select id="region" aria-label="Bölge"><option>Tüm iller</option><option>Öncelikli iller</option><option>Ankara</option><option>Antalya</option><option>Eskişehir</option><option>Diğer iller</option><option>Yer belirsiz</option></select><select id="kind" aria-label="Alan"><option>Tüm alanlar</option><option>PDR</option><option>İdari</option></select></section>
+<section><input id="q" placeholder="Kurum, görev veya il ara" aria-label="Ara"><select id="region" aria-label="Görev ili"><option value="all">Tüm iller</option><option value="priority">Öncelikli iller</option><option value="Ankara">Ankara</option><option value="Antalya">Antalya</option><option value="Eskişehir">Eskişehir</option><option value="others">Diğer iller</option><option value="unknown">Görev yeri belirsiz</option><optgroup label="Diğer iller"><option value="Adana">Adana</option><option value="Adıyaman">Adıyaman</option><option value="Afyonkarahisar">Afyonkarahisar</option><option value="Ağrı">Ağrı</option><option value="Amasya">Amasya</option><option value="Artvin">Artvin</option><option value="Aydın">Aydın</option><option value="Balıkesir">Balıkesir</option><option value="Bilecik">Bilecik</option><option value="Bingöl">Bingöl</option><option value="Bitlis">Bitlis</option><option value="Bolu">Bolu</option><option value="Burdur">Burdur</option><option value="Bursa">Bursa</option><option value="Çanakkale">Çanakkale</option><option value="Çankırı">Çankırı</option><option value="Çorum">Çorum</option><option value="Denizli">Denizli</option><option value="Diyarbakır">Diyarbakır</option><option value="Edirne">Edirne</option><option value="Elazığ">Elazığ</option><option value="Erzincan">Erzincan</option><option value="Erzurum">Erzurum</option><option value="Gaziantep">Gaziantep</option><option value="Giresun">Giresun</option><option value="Gümüşhane">Gümüşhane</option><option value="Hakkari">Hakkari</option><option value="Hatay">Hatay</option><option value="Isparta">Isparta</option><option value="Mersin">Mersin</option><option value="İstanbul">İstanbul</option><option value="İzmir">İzmir</option><option value="Kars">Kars</option><option value="Kastamonu">Kastamonu</option><option value="Kayseri">Kayseri</option><option value="Kırklareli">Kırklareli</option><option value="Kırşehir">Kırşehir</option><option value="Kocaeli">Kocaeli</option><option value="Konya">Konya</option><option value="Kütahya">Kütahya</option><option value="Malatya">Malatya</option><option value="Manisa">Manisa</option><option value="Kahramanmaraş">Kahramanmaraş</option><option value="Mardin">Mardin</option><option value="Muğla">Muğla</option><option value="Muş">Muş</option><option value="Nevşehir">Nevşehir</option><option value="Niğde">Niğde</option><option value="Ordu">Ordu</option><option value="Rize">Rize</option><option value="Sakarya">Sakarya</option><option value="Samsun">Samsun</option><option value="Siirt">Siirt</option><option value="Sinop">Sinop</option><option value="Sivas">Sivas</option><option value="Tekirdağ">Tekirdağ</option><option value="Tokat">Tokat</option><option value="Trabzon">Trabzon</option><option value="Tunceli">Tunceli</option><option value="Şanlıurfa">Şanlıurfa</option><option value="Uşak">Uşak</option><option value="Van">Van</option><option value="Yozgat">Yozgat</option><option value="Zonguldak">Zonguldak</option><option value="Aksaray">Aksaray</option><option value="Bayburt">Bayburt</option><option value="Karaman">Karaman</option><option value="Kırıkkale">Kırıkkale</option><option value="Batman">Batman</option><option value="Şırnak">Şırnak</option><option value="Bartın">Bartın</option><option value="Ardahan">Ardahan</option><option value="Iğdır">Iğdır</option><option value="Yalova">Yalova</option><option value="Karabük">Karabük</option><option value="Kilis">Kilis</option><option value="Osmaniye">Osmaniye</option><option value="Düzce">Düzce</option></optgroup></select><select id="kind" aria-label="Alan"><option>Tüm alanlar</option><option>PDR</option><option value="İdari">4001 / tüm lisans</option></select></section>
 <nav id="tabs"></nav><div id="count"></div><div id="list"></div><div id="others"></div>
 <details id="health"><summary>Tarama durumu <small id="stat"></small></summary><p>Rakamlar, filtrelemeden önce incelenen bağlantıları gösterir. Eksik tarama, ilan bulunmadığı anlamına gelmez.</p><section><input id="sourceSearch" aria-label="Kurum ara" placeholder="Kurum veya hata ara"><select id="sourceMode" aria-label="Kaynak görünümü"><option>Tüm kaynaklar</option><option>Erişim ve liste sorunları</option><option>Eksik belgeler</option><option>Belediyeler</option></select></section><div id="sourceReport"></div><div id="sources"></div><details id="audit"><summary>Kariyer Kapısı doğrulama eksikleri</summary><p class="muted">Bu kayıtlar açık ilan sayısına katılmaz. Kısa kod, tarama günlüğündeki kaydı bulmak içindir.</p><div id="auditRows"></div></details></details>
 <details><summary>Profil ve kullanım</summary><p>Profil, favoriler ve başvuru işaretleri bu tarayıcıda saklanır. Kapanış saati bilinmiyorsa son 48 saat görünümüne dahil edilmez. Kaynak il etiketi yalnızca arama ipucudur. Yalnızca başlangıç ve son tarihi doğrulanmış, halen başvurusu açık ilanlar görüntülenir. Son günün kapanış saati belirsizse kayıt gösterilmez. Favoriler ve başvuru işaretleri yalnızca halen açık ilanlarda görünür. Metin ve OCR taraması hata yapabilir. Başvurmadan önce asıl ilanı kontrol et.</p><label>Profil yükle<input type="file" hidden id="upload" accept=".json"></label> <button id="reset">Profili kaldır</button></details>
 </main><script src="data.js"></script><script>
-const $=id=>document.getElementById(id),D=window.DATA,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),low=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i'),save=()=>localStorage.setItem('ki',JSON.stringify(state)),state=JSON.parse(localStorage.getItem('ki')||'{"fav":{},"applied":{}}'),cities=['Ankara','Antalya','Eskişehir'],tabs=['PDR ve idari','Ek şart kontrolü','Son 48 saat','Favoriler','Başvurdum','Diğer açık alımlar'];let tab=0;
+const $=id=>document.getElementById(id),D=window.DATA,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),low=s=>s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i'),save=()=>localStorage.setItem('ki',JSON.stringify(state)),state=JSON.parse(localStorage.getItem('ki')||'{"fav":{},"applied":{}}'),cities=['Ankara','Antalya','Eskişehir'],tabs=['PDR ve 4001','Ek şart kontrolü','Son 48 saat','Favoriler','Başvurdum','Diğer açık alımlar'];let tab=0;
 // The morning scan may precede the start time of today's applications.
 for(const k of ['rows','notices'])if(D.timed?.[k]?.length){
  D[k].push(...D.timed[k]);
@@ -40,7 +40,19 @@ $('set').onclick=()=>{
  for(let i of [1,2,3]){let v=$('p'+i).value.trim().replace(',','.');if(!/^\d{1,3}(?:\.\d{1,5})?$/.test(v)||+v>100)return alert('Üç puanı da 0 ile 100 arasında, en fazla beş ondalıkla gir.');p['P'+i]=+v}
  p.license=[null,false,true][$('license').selectedIndex];state.profile=p;save();$('prefs').open=false;draw()
 };
-function otherCard(r){return '<article class="other"><span class="warn">Profil dışında</span><h3>'+esc(r.source)+'</h3><p>'+esc(r.title)+'</p><b>'+fmt(r.start)+' '+esc(r.opening||'')+' – '+fmt(r.end)+' '+esc(r.clock||'')+'</b><p>'+esc(r.note||(!r.complete?'Başvuru dönemi kurumdan doğrulandı. Ekler veya kadro şartları eksik.':'PDR veya herhangi bir lisans için uygun kadro doğrulanamadı.'))+'</p><footer><a class="btn" href="'+esc(r.url)+'" target="_blank" rel="noopener">Kurum ilanı ↗</a>'+(r.document?'<a href="'+esc(r.document)+'" target="_blank" rel="noopener">İlan metni ↗</a>':'')+'<a href="'+esc(r.kariyer)+'" target="_blank" rel="noopener">Kariyer Kapısı ↗</a></footer></article>'}
+function regionMatches(r){
+ const selected=$('region').value,city=low(r.city||'');
+ if(selected==='all')return true;
+ if(selected==='unknown')return !city;
+ if(selected==='priority')return cities.some(c=>low(c)===city);
+ if(selected==='others')return !!city&&!cities.some(c=>low(c)===city);
+ return city===low(selected)
+}
+function noResults(msg){
+ const specific=$('region').value!=='all'&&$('region').value!=='unknown';
+ return '<div class="intro"><p>'+esc(msg)+'</p>'+(specific?'<p>Görev yeri belirtilmemiş ilanlar bu il ile kesin eşleştirilemedi.</p><button data-region="unknown">Görev yeri belirsiz ilanları göster</button> ':'')+'<button data-region="all">Tüm illeri göster</button></div>'
+}
+function otherCard(r){return '<article class="other"><span class="warn">Mezuniyet eşleşmesi doğrulanmadı</span> '+esc(r.city?(r.city+(r.district?' / '+r.district:'')):'Görev yeri belirsiz')+'<h3>'+esc(r.source)+'</h3><p>'+esc(r.title)+'</p><b>'+fmt(r.start)+' '+esc(r.opening||'')+' – '+fmt(r.end)+' '+esc(r.clock||'')+'</b><p>'+esc(r.note||(!r.complete?'Başvuru dönemi kurumdan doğrulandı. Ekler veya kadro şartları eksik.':'PDR veya herhangi bir lisans için uygun kadro doğrulanamadı.'))+'</p><footer><a class="btn" href="'+esc(r.url)+'" target="_blank" rel="noopener">Kurum ilanı ↗</a>'+(r.document?'<a href="'+esc(r.document)+'" target="_blank" rel="noopener">İlan metni ↗</a>':'')+'<a href="'+esc(r.kariyer)+'" target="_blank" rel="noopener">Kariyer Kapısı ↗</a></footer></article>'}
 
 const fmt=d=>d?d.split('-').reverse().join('.'):'Belirsiz';
 $('stamp').textContent=D.updated?'v'+(D.version||1)+' · Son tarama '+D.updated:'Henüz taranmadı';
@@ -68,42 +80,44 @@ function report(){
 }
 $('sourceSearch').oninput=$('sourceMode').onchange=report;report();
 function draw(){
-const today=tm.format(new Date()),stale=!D.generated||!Number.isFinite(Date.parse(D.generated))||Date.now()-Date.parse(D.generated)>36*36e5;
-const other=stale?[]:(D.notices||[]).filter(r=>isActive(r,today)&&low([r.title,r.source,r.note].join(' ')).includes(low($('q').value)));
+const today=tm.format(new Date(Date.now())),stale=!D.generated||!Number.isFinite(Date.parse(D.generated))||Date.now()-Date.parse(D.generated)>36*36e5;
+const openOther=stale?[]:(D.notices||[]).filter(r=>isActive(r,today)&&low([r.title,r.source,r.note,r.city,r.district].join(' ')).includes(low($('q').value)));
+const other=openOther.filter(regionMatches);
 const rss=D.sources['Kariyer Kapısı']||{};
 $('summary').textContent=stale?'Güncel tarama doğrulanamadı. Eski kayıtlar gizlendi.':D.readable+' / '+D.inspected+' belge okundu. Kariyer Kapısı üzerinden bulunan '+(rss.count||0)+' ilanın '+(rss.verified||0)+' tanesinde kurum ve başvuru tarihleri doğrulandı.';
 $('others').innerHTML='';
-$('region').disabled=$('kind').disabled=tab===5;
+$('region').disabled=false;$('kind').disabled=tab===5;
 if(stale){$('tabs').innerHTML='';$('count').textContent='';$('list').innerHTML='';return}
 
 let p=state.profile,groups=[[],[],[],[],[],[]],total=0;
-$('profile').textContent=p?'PDR ve idari kadrolar · 2026 KPSS P3 '+p.P3.toLocaleString('tr',{maximumFractionDigits:5})+(p.residence?' · '+p.residence:''):'Puan filtresi kapalı. Puanlarını bu cihazda kaydedebilirsin.';
+$('profile').textContent='PDR ve 4001 kapsamı · Tüm puanlar ve ek şartlar dahil. '+(p?'Kaydedilmiş puanlar yalnızca uyarı için kullanılır.':'Puan karşılaştırması isteğe bağlıdır.');
 $('tabs').innerHTML=tabs.map((x,i)=>'<button data-tab="'+i+'" class="'+(tab==i?'active':'')+'">'+x+(i===5?' ('+other.length+')':'')+'</button>').join('');
-if(tab===5){$('count').textContent=other.length+' diğer açık kurum ilanı';$('list').innerHTML='<p class="muted">Bu bölümde yalnızca başvuru dönemi doğrulandı. Kişisel uygunluk ve görev yeri filtresi uygulanmaz.</p>'+other.map(otherCard).join('');return}
+if(tab===5){$('count').textContent=other.length+' diğer açık kurum ilanı';$('list').innerHTML='<p class="muted">Bu bölümde başvuru dönemi doğrulandı. Mezuniyet uygunluğu belirsiz veya kapsam dışı olabilir.</p>'+(other.length?other.map(otherCard).join(''):noResults('Seçili görev ili için doğrulanmış diğer ilan bulunamadı.'));return}
 for(let r of D.rows){
  if(!isActive(r,today))continue;
  if(!r.verifiedDates||!r.start||!r.end||r.start>today||r.end<today||r.end===today&&!r.clock)continue;
  if(r.opening&&clock(r.start,r.opening)>Date.now())continue;
  if(r.clock&&clock(r.end,r.clock)<=Date.now())continue;
- let g=!r.city?2:cities.includes(r.city)?0:1,i=$('region').selectedIndex,checks=[...r.checks],limits=Object.entries(r.limits||{});
- if(p&&limits.length===1&&limits[0][1]>p['P'+limits[0][0]])continue;
- if(p&&(r.required||[]).some(k=>p[k]===false))continue;
+ let g=!r.city?2:cities.some(c=>low(c)===low(r.city))?0:1,i=$('region').selectedIndex,checks=[...r.checks],limits=Object.entries(r.limits||{});
+ if(p&&limits.length===1&&limits[0][1]>p['P'+limits[0][0]])checks.push('Kaydedilmiş KPSS puanı alt sınırın altında');
+ if(p&&(r.required||[]).some(k=>p[k]===false))checks.push('Kayıtlı profilde zorunlu ek şart eksik');
  if(p&&r.ageMax&&r.end&&p.birthMonth&&r.end.slice(0,7)>String(+p.birthMonth.slice(0,4)+r.ageMax)+p.birthMonth.slice(4))checks.push('Yaş sınırı aşılmış olabilir');
  if(!p&&limits.length)checks.push('Puan karşılaştırılmadı');
  if(r.seen<today)checks.push('Güncelliğini doğrula');
  if(p&&r.checks.includes('Ehliyet')&&p.license===false)checks.push('Ehliyet yok · zorunluluğu kontrol et');if(p&&r.checks.includes('Sertifika / ders')&&p.computerCertificate===false)checks.push('Bilgisayar belgesi yok');if(p&&r.checks.includes('Dil / ALES')&&p.ales===false&&p.languageScore===false)checks.push('Sınav belgesi yok');if(!r.city&&!checks.includes('Görev yeri doğrulanmalı'))checks.push('Görev yerini doğrula');
- if((i==1&&g!=0)||(i>=2&&i<=4&&r.city!==cities[i-2])||(i>=5&&g!==i-4)||($('kind').selectedIndex&&!(r.kinds||[r.kind]).includes($('kind').value))||!low([r.title,r.city,r.district,r.sourceCity,r.source,r.excerpt].join(' ')).includes(low($('q').value)))continue;
+ if(!regionMatches(r)||($('kind').selectedIndex&&!(r.kinds||[r.kind]).includes($('kind').value))||!low([r.title,r.city,r.district,r.sourceCity,r.source,r.excerpt].join(' ')).includes(low($('q').value)))continue;
  let remaining=r.clock?(clock(r.end,r.clock)-Date.now())/36e5:Infinity;
  if(![true,checks.length,remaining>=0&&remaining<=48,state.fav[r.id],state.applied[r.id]][tab])continue;
  groups[g+(r.status==='İşçi / şirket'?3:0)].push({...r,checks});total++;
 }
 $('count').textContent=total+' açık kadro · '+groups.flat().filter(r=>r.checks.length).length+' ek şart kontrolü';
 $('list').innerHTML=groups.map((group,i)=>group.length?'<h2>'+['Ankara, Antalya ve Eskişehir','Diğer iller','Görev yeri doğrulanmalı','İşçi / şirket · öncelikli iller','İşçi / şirket · diğer iller','İşçi / şirket · görev yeri doğrulanmalı'][i]+'</h2>'+group.sort((a,b)=>((a.status==='İşçi / şirket')-(b.status==='İşçi / şirket'))||(a.end||'z').localeCompare(b.end||'z')).map(r=>'<article><span>'+esc((r.kinds||[r.kind]).join(' / '))+'</span> '+esc(r.city?(r.city+(r.district?' / '+r.district:'')):'Yer belirsiz')+(r.sourceCity&&!r.city?' · Kaynak il: '+esc(r.sourceCity):'')+' · '+esc(r.source)+'<h3>'+esc(r.title)+'</h3><small>'+fmt(r.start)+' '+esc(r.opening||'')+' – '+fmt(r.end)+' '+esc(r.clock||'')+' · '+esc(r.status||'')+' · '+esc(r.score)+' · '+esc(r.degree||'Mezuniyet kontrolü')+(r.quota?' · '+esc(r.quota)+' kontenjan (ilan metni)':'')+'</small><p>'+(r.checks.length?'<b>Ek şart kontrolü</b><br>':'')+r.checks.map(c=>'<span class="warn">'+esc(c)+'</span>').join(' ')+'</p><p>'+esc(r.excerpt)+'</p>'+(r.notice?'<small>'+esc(r.notice)+'</small>':'')+'<footer><a class="btn" target="_blank" rel="noopener" href="'+esc(r.url)+'">Resmî ilan ↗</a>'+(r.kariyer?'<a target="_blank" rel="noopener" href="'+esc(r.kariyer)+'">Kariyer Kapısı kaydı ↗</a>':'')+(r.apply?'<a class="btn" target="_blank" rel="noopener" href="'+esc(r.apply)+'">Başvuru ↗</a>':'')+['fav','applied'].map((k,i)=>'<button class="'+(state[k][r.id]?'active':'')+'" data-key="'+k+'" data-id="'+r.id+'">'+['★ Favori','Başvurdum'][i]+'</button>').join('')+'</footer></article>').join(''):'').join('')||'<div class="empty">'+(D.updated?'Bu filtrelerle açık kadro doğrulanamadı. Bazı kaynaklar eksik tarandı. Ayrıntılar tarama durumunda.':'İlk tarama bekleniyor. Kurulumdan sonra GitHub Actions üzerinden taramayı başlatabilirsin.')+'</div>';
-if(tab===0&&!total&&other.length&&!$('region').selectedIndex&&!$('kind').selectedIndex&&!$('q').value){
- $('others').innerHTML='<h2>Diğer açık alımlar</h2><p class="muted">Bu ilanların tarihleri kurumdan doğrulandı. PDR veya tüm lisans mezunlarına açık kadro doğrulanamadı.</p>'+other.map(otherCard).join('')
+if(!total)$('list').innerHTML=noResults('Seçili filtrelerde başvurusu açık PDR veya 4001 kadrosu doğrulanamadı.');
+if(tab===0&&!$('kind').selectedIndex&&other.length){
+ $('others').innerHTML='<h2>Diğer açık alımlar</h2><p class="muted">Bu ilanların tarihleri kurumdan doğrulandı. PDR veya tüm lisans mezunlarına açık kadro doğrulanamadı. Bu grup ana listeye dahil değildir.</p>'+other.map(otherCard).join('')
 }
 }
-document.onclick=e=>{let d=e.target.dataset;if(d.tab!==undefined){tab=+d.tab;draw()}if(d.key){state[d.key][d.id]=!state[d.key][d.id];save();draw()}};
+document.onclick=e=>{let d=e.target.dataset;if(d.tab!==undefined){tab=+d.tab;draw()}if(d.region){$('region').value=d.region;draw()}if(d.key){state[d.key][d.id]=!state[d.key][d.id];save();draw()}};
 $('q').oninput=$('region').onchange=$('kind').onchange=draw;
 $('upload').onchange=async e=>{try{let p=JSON.parse(await e.target.files[0].text());if(!['P1','P2','P3'].every(k=>Number.isFinite(p[k])))throw Error();state.profile=p;save();fields();draw()}catch{alert('Profil dosyası geçersiz.')}};
 $('reset').onclick=()=>{delete state.profile;save();fields();draw()};
