@@ -42,6 +42,8 @@ def period(body):
    if len(gap)<102 and re.fullmatch(r"[\s(),.:/0-9'\-]*(?:(?:tarih(?:inde|i|inden|leri)?|saat|da|de|ta|te|dan|den|tan|ten|itibaren|itibariyla|baslayip|baslayacak|baslar|olup|baslayarak|ile|ve|arasinda|ila|basvuru|bitis|son|tarihine|kadar|baslayacaktir)[\s(),.:/0-9'\-]*)+",gap) or re.fullmatch(r'\s*(?:-|/|ile|ve)\s*',gap):
     if re.search(r'-|\b(?:ile|ve|ila|baslayip|baslayacak|baslayarak|itibaren|bitis|son|tarihinden)\b|\bden\b|\bdan\b',gap):
      add(date(x[0]),date(y[0]),time_after(gap),time_after(seg[y.end():]))
+  if len(ds)>=2 and re.fullmatch(r'\s*\('+TIME+r'\)\s*(?:-|ile)\s*',gap):
+   add(date(x[0]),date(y[0]),time_after(gap),time_after(seg[y.end():]))
   dayrange=re.match(r"\s*(?:/|,|saat)?\s*("+TIME+r")\s*-\s*("+TIME+r")",seg[x.end():])
   if dayrange:add(date(x[0]),date(x[0]),dayrange[1].replace('.',':').zfill(5),dayrange[2].replace('.',':').zfill(5))
   if re.match(r'basvuru (?:tarihleri|tarihi|suresi|donemi)',before):
