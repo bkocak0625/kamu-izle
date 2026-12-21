@@ -20,10 +20,11 @@ def degree_kind(criteria):
    return 'PDR'
  # Exclude associate/high-school requirements before broad patterns.
  if re.search(r'\bon\s*lisans\b|ortaogretim|\blise\b',s) and not re.search(GENERAL,s):return ''
- if re.search(GENERAL,s):
+ broad=re.search(r'(?:universitelerin|yuksekogretim kurumlarinin) (?:en az )?(?:4|dort) yillik (?:lisans )?(?:bolum|program)l(?:ar|er)inin herhangi birinden mezun',s)
+ if broad or re.search(GENERAL,s):
   if re.search(r'herhangi bir lisans(?: programindan)? (?:mezunu |mezun )?(?:olmamak|olmayan)|lisans mezuniyeti bulunmamak|\bon\s*lisans programlarindan herhangi',s):return ''
   if re.search(r'en az ortaogretim|en az lise|en az on lisans',s):return ''
-  if re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
+  if not broad and re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
   return 'İdari'
  # Generic bare "lisans mezunu" only when it is an entire qualification clause.
  if any(re.fullmatch(r'(?:en az )?(?:dort yillik )?lisans mezunu (?:olmak|olmasi)',norm(c).strip(' .-')) for c in re.split(r'[;\n•]',criteria)):return 'İdari'
@@ -37,7 +38,10 @@ def score_info(s,common='',exam_year='2026'):
    if Decimal(v.replace(',','.'))<=100:pairs.add((k,v.replace(',','.')))
  years=set(re.findall(r'\b(20\d{2})\b(?: yili| yilinda)?\s*(?:kpss|kamu personeli secme)',n))
  years.update(re.findall(r'kpss\s*\(?[bB]?\)?\s*(?:sinavi\s*)?(20\d{2})\b',n))
+ for first,last in re.findall(r'\b(20\d\d)\s*(?:veya|ve|/|-)\s*(20\d\d)(?: yili| yillarinda| yillarina ait)?\s*(?:kpss|kamu personeli secme)',n):years.update((first,last))
  if not years:years=set(re.findall(r'\b(20\d{2})\b(?: yili| yilinda)?\s*(?:kpss|kamu personeli secme)',c))
+ if not years and re.search(r'\b(?:kpss|p[123])\b',n):
+  years.update(re.findall(r'\b(20\d\d) yili(?:nda)? yapilan (?:kamu personeli secme|kpss)',c))
  no=bool(re.search(r'kpss(?:\s+puan[i]?|\s+sarti)?\s+(?:aranma[zy]|istenme[zy]|zorunlu degil)',n))
  if exam_year and years and exam_year not in years and not no:return None
  if no and not pairs:return ('KPSS aranmıyor',{},[])
@@ -49,6 +53,11 @@ def score_info(s,common='',exam_year='2026'):
    v=next(iter(vals)).replace(',','.')
    if Decimal(v)<=100:pairs.add((next(iter(types)),v))
  if not pairs and re.search(r'\bp\s*(?:93|94)\b',n) and not re.search(r'\bp\s*[123]\b',n):return None
+ if not pairs and not re.search(r'\bp\s*\d+\b|kpss',n):
+  pc=re.sub(r'kpss(?=p[123]\b)','kpss ',c)
+  kinds=set(re.findall(r'\bp\s*(\d{1,3})\b',pc))
+  if len(kinds)==1 and kinds.issubset({'1','2','3'}) and re.search(r'(?:tum (?:kadrolar|adaylar|pozisyonlar) icin|butun adaylar icin).{0,120}kpss',pc):
+   pairs.update((k,v.replace(',','.')) for k,v in re.findall(r'\bp\s*([123])\b.{0,36}?(?:en az|asgari|taban)\s*(\d{2,3}(?:[.,]\d+)?)\s*(?:puan|\()',pc) if Decimal(v.replace(',','.'))<=100)
  if not pairs:return ('KPSS şartı belirsiz',{},['KPSS yılı / türü / eşik doğrulanmalı'])
  score=', '.join('P'+k+' ≥ '+v.replace('.',',') for k,v in sorted(pairs))
  if years:score+=' · '+ '/'.join(sorted(years))
@@ -65,7 +74,7 @@ def classify_position(role,criteria,common='',exam_year='2026'):
  for pat,label in EXTRA:
   if re.search(pat,n):checks.append(label)
  required=[]
- for pat,k in [(r'(?:surucu belgesine|ehliyete|surucu belgesi)\s+sahip olmak','license'),(r'(?:bilgisayar isletmenligi|bilgisayar isletmeni|bilgisayar kullanim[i]?) sertifikasina sahip olmak','computerCertificate'),(r'\byds\b.{0,60}en az \d+','languageScore'),(r'\bales\b.{0,40}en az \d+','ales')]:
+ for pat,k in [(r'(?:surucu belgesine|ehliyete|surucu belgesi|ehliyeti)\s+sahip olmak','license'),(r'(?:bilgisayar isletmenligi|bilgisayar isletmeni|bilgisayar kullanim[i]?) sertifikasina sahip olmak','computerCertificate'),(r'\byds\b.{0,60}en az \d+','languageScore'),(r'\bales\b.{0,40}en az \d+','ales')]:
   if re.search(pat,n) and not re.search(r'tercihen|veya|alternatif',n):required.append(k)
  status='İşçi / şirket' if re.search(r'kurum disi kamu isci|isci alim|surekli isci|gecici isci',norm(common+' '+criteria)) else '4/B' if re.search(r'4\s*/\s*b|4. maddesinin \(?b',norm(common)) else 'Sözleşmeli' if 'sozlesmeli' in norm(common) else 'Statüyü kontrol et'
  return dict(role=role.strip(),kind=kind,kinds=[kind],degree='PDR kabul ediliyor' if kind=='PDR' else 'Herhangi bir lisans',score=score,limits=limits,required=required,checks=checks,status=status,ageMax=None,excerpt=criteria[:350])
