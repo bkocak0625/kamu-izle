@@ -74,6 +74,9 @@ def period(body):
    if date(m[0])==b and re.search(r'tarihleri arasinda\s*(?:son gun\s*)?saat',s[m.end():m.end()+55]):
     clock=time_after(s[m.end():])
     if clock:closing.add(clock)
+ if a and b:
+  for m in re.finditer(r'('+D+r')\s*(?:tarihinde\s*)?saat\s*('+TIME+r')\s*[\x27]?(?:a|e|ye|ya)?\s*kadar\s+(?:elden teslim|basvurular? (?:yapil|alin)|basvuru yapil)',s):
+   if date(m[1])==b and re.search(r'basvurular? .{0,280}$',s[max(0,m.start()-300):m.start()]):closing.add(m[2].replace('.',':').zfill(5))
  conflict=any(len(v)>1 for v in (starts,ends,opening,closing)) or bool(a and b and a>b)
  return a,b,next(iter(closing),''),conflict,next(iter(opening),'')
 def dates(body):
