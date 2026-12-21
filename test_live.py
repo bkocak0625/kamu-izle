@@ -94,3 +94,20 @@ class Live(TestCase):
   self.assertTrue(scan.recruitment_title('Sözleşmeli Personel Alım İlanı'))
  def test_temp_error(self):
   self.assertIn('503',scan.reason(scan.requests.exceptions.RetryError('too many 503 error responses')))
+ def test_generalized_search(self):
+  table=[['Unvan','Nitelik Kodu','İl','KPSS Puan Türü','KPSS Taban Puanı'],['Memur','4001','Ankara','P3','90'],['Rehberlik Uzmanı','4133','Antalya','P3','80'],['Psikolog','4131','Eskişehir','P3','60']]
+  found=candidates('Personel alım ilanı','2024 KPSS sınavı', [table],exam_year=None,generalized=True)
+  self.assertEqual([(r[0]['kind'],r[3]) for r in found],[('İdari','Ankara'),('PDR','Antalya')])
+  self.assertTrue(all(not r[0]['limits'] for r in found))
+ def test_generalized_sydv(self):
+  body='i Meslek Adı: Koordinatör Açık İş Sayısı: 1\nÇalışma Adresi: Zonguldak Merkez\nPsikolojik danışmanlık ve rehberlik\nalanından lisans mezunu olmak; 2026 KPSS P3 en az 70; B sınıfı ehliyet'
+  rows=candidates('SYDV işçi alımı',body,[],exam_year=None,generalized=True)
+  self.assertEqual(len(rows),1)
+  self.assertIn('Ehliyet',rows[0][0]['checks'])
+ def test_city_evidence(self):
+  self.assertEqual(scan.job_location('Sınav yeri: Ankara\nBaşvuru adresi: Antalya'),('',''))
+  self.assertEqual(scan.job_location('Çalışma Adresi: Zonguldak Merkez'),('Zonguldak',''))
+  self.assertEqual(scan.job_location('', 'Kepez / Antalya')[0],'Antalya')
+  self.assertEqual(scan.job_location('', 'Ankara ve Antalya'),('',''))
+ def test_explicit_delivery_deadline(self):
+  self.assertEqual(period("Başvurular 18.12.2026-28.12.2026 tarihleri arasında yapılacak olup gerekli evrak 28.12.2026 Pazartesi günü saat 17.30’a kadar elden teslim edilecektir.")[:4],('2026-12-18','2026-12-28','17:30',False))
