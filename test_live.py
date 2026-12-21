@@ -43,3 +43,25 @@ class Live(TestCase):
     rows=scan.inspect((t,'https://example.edu.tr/ilan','İzmir','','','Üniversite'))[0]
     self.assertEqual(len(rows),count)
     if count:self.assertEqual((rows[0]['city'],rows[0]['district'],rows[0]['limits']),('Antalya','Kepez',{'3':70.0}))
+ def test_parenthesized_hours(self):
+  self.assertEqual(period('Adaylar başvurularını 21/12/2026 (09:00) – 31/12/2026 (23:59) tarihleri arasında yapabilirler.'),('2026-12-21','2026-12-31','23:59',False,'09:00'))
+ def test_office_departments(self):
+  self.assertIsNone(classify_position('Büro Personeli','En az dört yıllık eğitim veren İktisat, Siyasal Bilgiler, İşletme, İşletme ve Yönetim Bilimleri, İktisadi ve İdari Bilimler fakültelerinin lisans programlarından mezun olmak.'))
+ def test_all_positions(self):
+  r=classify_position('Memur','Herhangi bir lisans mezunu olmak','Tüm pozisyonlar için 2026 KPSS P3 puan türünden en az 74,12345 puan gereklidir.')
+  self.assertEqual(r['limits'],{'3':74.12345})
+ def test_no_cross_score(self):
+  r=classify_position('Memur','Herhangi bir lisans mezunu olmak','Mühendis 2026 KPSS P3 en az 84 puan.')
+  self.assertFalse(r['limits'])
+ def test_equivalent_degree(self):
+  r=classify_position('Büro Personeli','Üniversitelerin dört yıllık lisans programlarının herhangi birinden mezun olmak')
+  self.assertEqual(r['kind'],'İdari')
+ def test_evidence(self):
+  self.assertFalse(scan.detail_match('Kurum - 5 büro personeli',dict(dates=False,headline='5 buro personeli',title='5 büro personeli'),'Kurum'))
+ def test_cancel_earlier(self):
+  self.assertFalse(scan.correction_related('8 Aralık 2026 Personel alımı','20 Ekim 2026 Personel alımı iptali','Kurum'))
+ def test_content_cache(self):
+  import tempfile,os
+  with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'KAMU_CACHE':tmp}), patch('scan.pdf',return_value='duyuru metni') as read:
+   for b in [b'original',b'original',b'changed']:scan.extract_pdf(b)
+   self.assertEqual(read.call_count,2)
