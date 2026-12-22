@@ -161,6 +161,7 @@ def curl_once(url,headers):
             body=Path(tmp)/'body';head=Path(tmp)/'headers'
             cmd=['curl','--silent','--show-error','--http2','--proto','=https','--connect-timeout','7','--max-time',str(max(1,int(left))), '--max-filesize',str(LIMIT),'--dump-header',str(head),'--output',str(body),'--write-out','%{http_code}']
             for k,v in {**BASE_HEADERS,**headers}.items():cmd.extend(['--header',k+': '+v])
+            if headers.get('Accept-Encoding','identity')!='identity':cmd.append('--compressed')
             cmd.extend(['--',url])
             try:p=subprocess.run(cmd,capture_output=True,timeout=left+2)
             except subprocess.TimeoutExpired as e:raise requests.exceptions.Timeout('İŞKUR curl zaman aşımı') from e
@@ -283,3 +284,20 @@ def fetch(url):
         result=finish(url,result,stored)
         print('İŞKUR alternatif aktarım başarılı:',url,flush=True)
         return result
+
+def fetch_index(url):
+    """HTML uses compression; never apply PDF range/cache semantics to a page."""
+    if not official(url):raise ValueError('İŞKUR dışı bağlantı')
+    headers={'Accept':'text/html,application/xhtml+xml','Accept-Encoding':'gzip, deflate'}
+    def complete(result):
+        status,_,body=result
+        if status!=200:raise http_error(status,url)
+        if b'</html>' not in body[-4096:].lower():raise Interrupted('İŞKUR HTML eksik')
+        return body
+    try:return complete(requests_once(url,headers))
+    except (requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.HTTPError) as e:
+        if isinstance(e,requests.exceptions.SSLError) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
+        session=getattr(LOCAL,'session',None)
+        if session is not None:session.close();del LOCAL.session
+        time.sleep(1)
+        return complete(curl_once(url,headers))

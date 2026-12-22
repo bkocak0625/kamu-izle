@@ -10,7 +10,7 @@ def verify():
  data=json.loads(raw[12:])
  t=datetime.fromisoformat(data['generated'])
  now=datetime.now(ZoneInfo('Europe/Istanbul'))
- if data['version']!=9 or data.get('iskurTransport')!=2 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
+ if data['version']!=9 or data.get('iskurTransport')!=3 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
  if not 0<data['readable']<=data['inspected']:raise ValueError('Okunan belge yok')
  sources=data['sources'];seen=set()
  rss=sources['Kariyer Kapısı']

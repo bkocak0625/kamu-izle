@@ -126,14 +126,15 @@ class Live(TestCase):
  def test_explicit_delivery_deadline(self):
   self.assertEqual(period("Başvurular 18.12.2026-28.12.2026 tarihleri arasında yapılacak olup gerekli evrak 28.12.2026 Pazartesi günü saat 17.30’a kadar elden teslim edilecektir.")[:4],('2026-12-18','2026-12-28','17:30',False))
  def test_iskur_target_and_all_rows(self):
-  index='<div data-iladi="Ankara" data-count="2" id="06"></div><div data-iladi="İzmir" data-count="1" id="35"></div><div data-iladi="Eskişehir" data-count="1" id="26"></div>'
-  ank='<table><tr data-file-url="/a.pdf"><td>25.12.2026 00:00</td><td>İlan A</td></tr><tr data-file-url="/b.pdf"><td>26.12.2026 17:30</td><td>İlan B</td></tr></table>'
-  esk='<table><tr data-file-url="/c.pdf"><td>27.12.2026 17:30</td><td>İlan C</td></tr></table>'
-  with patch('scan.get',side_effect=[index.encode(),ank.encode(),esk.encode()]) as get:
+  ank='<div><h3>Ankara iline ait İlanlar</h3><table><tr data-file-url="/a.pdf"><td>25.12.2026 00:00</td><td>İlan A</td></tr><tr data-file-url="/b.pdf"><td>26.12.2026 17:30</td><td>İlan B</td></tr></table></div>'
+  ant='<div><h3>Antalya iline ait İlanlar</h3>Antalya iline ait ilan bulunamadı.</div>'
+  esk='<div><h3>Eskişehir iline ait İlanlar</h3><table><tr data-file-url="/c.pdf"><td>27.12.2026 17:30</td><td>İlan C</td></tr></table></div>'
+  with patch('scan.get',side_effect=[ank.encode(),ant.encode(),esk.encode()]) as get,patch('iskur_index.save_catalog'):
    rows=list(scan.links('İŞKUR işçi','https://www.iskur.gov.tr/ilanlar/',[]))
   self.assertEqual([r[2] for r in rows],['Ankara','Ankara','Eskişehir'])
   self.assertEqual(rows[0][4],'2026-12-24')
   self.assertEqual(get.call_count,3)
+  self.assertIn('idId=ankara',get.call_args_list[0].args[0])
  def test_three_city_location(self):
   self.assertEqual(scan.target_place('Çalışma Adresi: Mihalgazi'),('Eskişehir','Mihalgazi'))
   self.assertEqual(scan.target_place('Başvuru yeri: Ankara'),('',''))
