@@ -46,17 +46,3 @@ class Memory(TestCase):
   items={}
   scan.add_previous_items(items,previous,sources,{'İŞKUR işçi':[revised]})
   self.assertEqual(items[scan.identity(URL)],(*revised,'İŞKUR işçi'))
- def test_broken_stream_retried(self):
-  for err in (requests.exceptions.ChunkedEncodingError('broken pipe'),requests.exceptions.ConnectionError('Read timed out')):
-   with patch('scan.raw_get',side_effect=[err,b'%PDF-full']) as raw,patch('scan.time.sleep'):
-    self.assertEqual(scan.get(URL),b'%PDF-full')
-    self.assertEqual(raw.call_count,2)
- def test_second_failure_bounded(self):
-  with patch('scan.raw_get',side_effect=requests.exceptions.ConnectionError('broken pipe')) as raw,patch('scan.time.sleep'):
-   with self.assertRaises(requests.exceptions.ConnectionError):scan.get(URL)
-   self.assertEqual(raw.call_count,2)
- def test_404_not_retried(self):
-  r=requests.Response();r.status_code=404
-  with patch('scan.raw_get',side_effect=requests.exceptions.HTTPError(response=r)) as raw:
-   with self.assertRaises(requests.exceptions.HTTPError):scan.get(URL)
-   self.assertEqual(raw.call_count,1)

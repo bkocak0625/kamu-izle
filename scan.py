@@ -6,6 +6,7 @@ from urllib.parse import urljoin,urlparse,quote,urlencode,urldefrag,parse_qs
 from concurrent.futures import ThreadPoolExecutor
 from lxml import html, etree
 from documents import html_tables, office, pdf_tables
+import iskur_http
 from positions import candidates, ROLE
 from periods import dates,period,D
 from rules import norm,date,publication,classify,candidate_title,SKIP,NONJOB,MONTHS,RECRUIT
@@ -27,7 +28,7 @@ from urllib.parse import unquote
 from datetime import date as Day
 local_state=local()
 gazette_gate=BoundedSemaphore(3)
-iskur_gate=BoundedSemaphore(2)
+iskur_gate=BoundedSemaphore(1)
 def get(u):
  if not ok(u):raise ValueError('Resmî alan adı değil')
  if not hasattr(local_state,'session'):
@@ -49,21 +50,11 @@ def get(u):
    return bytes(buf)
  raise ValueError('Yönlendirme sınırı')
 raw_get=get
-def retry_download(u):
- # The adapter cannot retry failures while iterating the response body.
- # Retry one complete download using a fresh connection, not partial bytes.
- try:return raw_get(u)
- except (requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.RetryError,requests.exceptions.HTTPError) as e:
-  if isinstance(e,requests.exceptions.SSLError) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (429,500,502,503,504)):raise
-  session=getattr(local_state,'session',None)
-  if session is not None:session.close();del local_state.session
-  time.sleep(1)
-  return raw_get(u)
 def get(u):
  if source_domain(u)=='resmigazete.gov.tr':
   with gazette_gate:return raw_get(u)
  if source_domain(u)=='iskur.gov.tr':
-  with iskur_gate:return retry_download(u)
+  with iskur_gate:return iskur_http.fetch(u)
  return raw_get(u)
 def doc(b):
  try:return html.fromstring(b.decode('utf-8-sig'))
@@ -612,6 +603,7 @@ def keep_unreadable(previous,rows,failures,excluded,at):
   # Never present an old verification as a new one; a fresh successful read replaces it.
   rows[r['id']]=dict(r,recheckReason=failures[url],lastVerified=r.get('lastVerified') or r['seen'])
 def main():
+ iskur_http.prune()
  for f in Path(os.environ.get('KAMU_CACHE','.kamu-cache')).glob('*.json.gz'):
   if time.time()-f.stat().st_mtime>30*86400:f.unlink()
  sources=json.loads(Path('sources.json').read_text())
@@ -645,8 +637,11 @@ def main():
 
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
  rows={};metadata={};blocked=0;failures={};excluded=set()
- with ThreadPoolExecutor(7) as pool:
-  for item,(newrows,readable,miss,meta) in zip(items.values(),pool.map(safe_inspect,items.values())):
+ # Separate slow İŞKUR transfers from all other document workers.
+ with ThreadPoolExecutor(7) as pool, ThreadPoolExecutor(1) as iskur_pool:
+  pending=[(item,(iskur_pool if source_domain(item[1])=='iskur.gov.tr' else pool).submit(safe_inspect,item)) for item in items.values()]
+  for item,future in pending:
+   newrows,readable,miss,meta=future.result()
    st=status[item[-1]]
    st['inspected']=st.get('inspected',0)+1
    st['read']=st.get('read',0)+int(readable)
@@ -743,7 +738,7 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=2,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  tmp=path.with_suffix('.tmp')
  tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
