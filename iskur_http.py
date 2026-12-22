@@ -1,5 +1,7 @@
 """Bounded downloads from the official İŞKUR origin; no stale offline fallback."""
 import hashlib
+from datetime import datetime,timezone
+from email.utils import parsedate_to_datetime
 import json
 import os
 import re
@@ -116,7 +118,62 @@ def http_error(status,url):
     r=requests.Response();r.status_code=status;r.url=url
     return requests.exceptions.HTTPError('HTTP '+str(status),response=r)
 
+class Deferred(requests.exceptions.ConnectionError):
+    """The source needs time to recover; do not immediately retry."""
+class HostPacer:
+    def __init__(self,now=time.monotonic,sleep=time.sleep):
+        self.now,self.sleep=now,sleep
+        self.next_at=0;self.failures=0;self.stopped=False
+    def remaining(self):
+        return max(0,self.next_at-self.now())
+    def before(self):
+        if self.stopped:raise Deferred('İŞKUR erişimi durduruldu (sunucu kısıtlaması)')
+        wait=self.remaining()
+        if wait>15:raise Deferred('İŞKUR geçici bağlantı molası')
+        if wait:self.sleep(wait)
+    def success(self):
+        self.failures=0;self.next_at=self.now()+1.5
+    def failure(self,exc):
+        if isinstance(exc,Deferred):return
+        if isinstance(exc,Interrupted) and exc.partial:
+            self.success();return
+        code=exc.response.status_code if isinstance(exc,requests.exceptions.HTTPError) and exc.response is not None else None
+        if code in (403,429):
+            # Respect explicit access restriction, not an invitation to switch transports.
+            self.stopped=True
+            print('İŞKUR erişim kısıtlaması:',code,'- bu taramada yeni istek yok',flush=True)
+            return
+        if isinstance(exc,requests.exceptions.SSLError):
+            self.stopped=True;return
+        if code is not None and code not in (500,502,503,504):
+            self.success();return
+        if not isinstance(exc,(requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.HTTPError)):
+            return
+        self.failures+=1
+        delay=min(120,5*2**min(self.failures-1,5))
+        if code in (503,429):
+            after=exc.response.headers.get('Retry-After','')
+            try:delay=max(delay,int(after))
+            except (ValueError,TypeError):
+                try:delay=max(delay,(parsedate_to_datetime(after)-datetime.now(timezone.utc)).total_seconds())
+                except (ValueError,TypeError,OverflowError):pass
+        self.next_at=self.now()+max(0,delay)
+        if delay>15:print('İŞKUR bağlantı molası:',round(delay),'sn',flush=True)
+PACING=HostPacer()
+
+def paced(fn,url,headers):
+    PACING.before()
+    try:
+        result=fn(url,headers)
+    except Exception as e:
+        PACING.failure(e);raise
+    PACING.success()
+    return result
+
 def requests_once(url,headers):
+    return paced(_requests_once,url,headers)
+
+def _requests_once(url,headers):
     if not hasattr(LOCAL,'session'):
         s=requests.Session();s.headers.update(BASE_HEADERS)
         s.mount('https://',HTTPAdapter(max_retries=0))
@@ -151,6 +208,9 @@ def requests_once(url,headers):
     raise ValueError('İŞKUR yönlendirme sınırı')
 
 def curl_once(url,headers):
+    return paced(_curl_once,url,headers)
+
+def _curl_once(url,headers):
     # Alternate HTTP transport, same public URL, TLS verification remains enabled.
     deadline=time.monotonic()+24
     for _ in range(4):
@@ -180,7 +240,8 @@ def curl_once(url,headers):
                     break
             if status in (301,302,303,307,308) and fields.get('Location'):
                 url=urljoin(url,fields['Location']);continue
-            if status not in (200,206,304):raise http_error(status,url)
+            if status not in (200,206,304):
+                exc=http_error(status,url);exc.response.headers.update(fields);raise exc
             if body.exists() and body.stat().st_size>LIMIT:raise ValueError('Belge 25 MB sınırını aşıyor')
             return status,fields,body.read_bytes() if body.exists() else b''
     raise ValueError('İŞKUR yönlendirme sınırı')
@@ -239,7 +300,7 @@ def resume(url,partial):
                 chunk=e.partial
             except (requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.HTTPError) as e:
                 if isinstance(e,requests.exceptions.HTTPError) and e.response.status_code in (404,410,416):clear_partial(url)
-                if isinstance(e,requests.exceptions.SSLError) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
+                if isinstance(e,(Deferred,requests.exceptions.SSLError)) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
                 failures+=1
                 if failures>=2:raise
                 time.sleep(4)
@@ -263,7 +324,7 @@ def fetch(url):
     try:return finish(url,requests_once(url,headers),stored)
     except (requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.HTTPError) as e:
         # Do not retry explicit denial, missing documents or rate limits.
-        if isinstance(e,requests.exceptions.SSLError) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
+        if isinstance(e,(Deferred,requests.exceptions.SSLError)) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
         partial=e if isinstance(e,Interrupted) and e.partial else None
         session=getattr(LOCAL,'session',None)
         if session is not None:session.close();del LOCAL.session
@@ -296,7 +357,7 @@ def fetch_index(url):
         return body
     try:return complete(requests_once(url,headers))
     except (requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.HTTPError) as e:
-        if isinstance(e,requests.exceptions.SSLError) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
+        if isinstance(e,(Deferred,requests.exceptions.SSLError)) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (500,502,503,504)):raise
         session=getattr(LOCAL,'session',None)
         if session is not None:session.close();del LOCAL.session
         time.sleep(1)
