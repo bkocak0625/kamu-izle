@@ -8,6 +8,7 @@ from lxml import html, etree
 from documents import html_tables, office, pdf_tables
 import iskur_http
 import iskur_index
+import iskur_queue
 from positions import candidates, ROLE
 from periods import dates,period,D
 from rules import norm,date,publication,classify,candidate_title,SKIP,NONJOB,MONTHS,RECRUIT
@@ -532,13 +533,14 @@ def inspect(item):
  return results,True,miss,meta
 
 def reason(e):
+ if isinstance(e,iskur_http.Deferred):return str(e)
  if isinstance(e,requests.exceptions.RetryError):
   code=re.search(r'too many (\d{3})',str(e));return ('HTTP '+code[1]+' (tekrar denendi)') if code else 'Kaynak yanıt vermedi'
  if 'certificate verify' in str(e).lower() or isinstance(e,requests.exceptions.SSLError):return 'Sertifika doğrulanamadı'
  if isinstance(e,requests.exceptions.HTTPError):return 'HTTP '+str(e.response.status_code)
  if isinstance(e,requests.exceptions.Timeout) or 'timed out' in str(e).lower():return 'Zaman aşımı'
  if 'BrowserType.' in str(e) or 'Page.goto' in str(e):return 'Dinamik içerik okunamadı'
- if 'httpsconnectionpool' in str(e).lower() or isinstance(e,requests.exceptions.ConnectionError):return 'Bağlantı kurulamadı'
+ if 'httpsconnectionpool' in str(e).lower() or isinstance(e,(requests.exceptions.ConnectionError,requests.exceptions.ChunkedEncodingError)):return 'Bağlantı kurulamadı'
  return str(e).split('\n')[0][:120] or type(e).__name__
 def safe_inspect(item):
  try:return inspect(item)
@@ -635,10 +637,16 @@ def main():
  rows={};metadata={};blocked=0;failures={};excluded=set(withdrawn)
  # Separate slow İŞKUR transfers from all other document workers.
  with ThreadPoolExecutor(7) as pool, ThreadPoolExecutor(1) as iskur_pool:
-  pending=[(item,(iskur_pool if source_domain(item[1])=='iskur.gov.tr' else pool).submit(safe_inspect,item)) for item in items.values()]
-  for item,future in pending:
-   newrows,readable,miss,meta=future.result()
+  iskur_items=[item for item in items.values() if source_domain(item[1])=='iskur.gov.tr']
+  pending={item[1]:pool.submit(safe_inspect,item) for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
+  batch=iskur_pool.submit(iskur_queue.run,iskur_items,known,safe_inspect,iskur_http.PACING)
+  iskur_results,retried,recovered=batch.result()
+  for item in items.values():
+   url=item[1]
+   newrows,readable,miss,meta=iskur_results[url] if url in iskur_results else pending[url].result()
    st=status[item[-1]]
+   if url in retried:st['retried']=st.get('retried',0)+1
+   if url in recovered:st['recovered']=st.get('recovered',0)+1
    st['inspected']=st.get('inspected',0)+1
    st['read']=st.get('read',0)+int(readable)
    st['attachmentsOrTables']=st.get('attachmentsOrTables',0)+miss
@@ -651,6 +659,7 @@ def main():
     blocked+=1;status[item[-1]]['miss']+=1;excluded.add(item[1])
    if not readable:
     failures[item[1]]=meta.get('error','Okunamadı')
+    if failures[item[1]].startswith(('İŞKUR geçici bağlantı molası','İŞKUR erişimi durduruldu')):st['transportDeferred']=st.get('transportDeferred',0)+1
     st.setdefault('failed',[]).append(dict(cause=failures[item[1]],ref=identity(item[1])[:8]))
     print('Eksik belge',identity(item[1])[:8],item[-1],failures[item[1]],flush=True)
     continue
@@ -737,7 +746,7 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,iskurTransport=3,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=4,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  tmp=path.with_suffix('.tmp')
  tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
