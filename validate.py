@@ -22,6 +22,7 @@ def verify():
  for r in data['rows']+data['notices']+timed:
   if r.get('city') not in TARGET_CITIES or r.get('kind') not in ('PDR','İdari'):raise ValueError('İl veya mezuniyet kapsamı dışında ilan')
   if not r['verifiedDates'] or not (later_today(r['start'],r['end'],r['clock'],False,t,r['opening']) if r in timed else active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])=='active'):raise ValueError('Geçersiz tarih')
+  if r.get('recheckReason') and (not r.get('lastVerified') or r['lastVerified']!=r['seen'] or not r['start']<=r['lastVerified']<=t.date().isoformat()):raise ValueError('Eski doğrulama tarihi eksik veya geçersiz')
   if r['id'] in seen:raise ValueError('Tekrarlı kayıt')
   seen.add(r['id'])
   if not ok(r['url']) or any(r.get(k) and not ok(r[k]) for k in ('apply','kariyer','document')):raise ValueError('Resmî bağlantı eksik')

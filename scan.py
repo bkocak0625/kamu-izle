@@ -27,6 +27,7 @@ from urllib.parse import unquote
 from datetime import date as Day
 local_state=local()
 gazette_gate=BoundedSemaphore(3)
+iskur_gate=BoundedSemaphore(2)
 def get(u):
  if not ok(u):raise ValueError('Resmî alan adı değil')
  if not hasattr(local_state,'session'):
@@ -48,9 +49,21 @@ def get(u):
    return bytes(buf)
  raise ValueError('Yönlendirme sınırı')
 raw_get=get
+def retry_download(u):
+ # The adapter cannot retry failures while iterating the response body.
+ # Retry one complete download using a fresh connection, not partial bytes.
+ try:return raw_get(u)
+ except (requests.exceptions.ConnectionError,requests.exceptions.Timeout,requests.exceptions.ChunkedEncodingError,requests.exceptions.RetryError,requests.exceptions.HTTPError) as e:
+  if isinstance(e,requests.exceptions.SSLError) or (isinstance(e,requests.exceptions.HTTPError) and e.response.status_code not in (429,500,502,503,504)):raise
+  session=getattr(local_state,'session',None)
+  if session is not None:session.close();del local_state.session
+  time.sleep(1)
+  return raw_get(u)
 def get(u):
  if source_domain(u)=='resmigazete.gov.tr':
   with gazette_gate:return raw_get(u)
+ if source_domain(u)=='iskur.gov.tr':
+  with iskur_gate:return retry_download(u)
  return raw_get(u)
 def doc(b):
  try:return html.fromstring(b.decode('utf-8-sig'))
@@ -398,7 +411,7 @@ def deduplicate(rows,sources,aliases):
    continue
   old=out[keys[sig]]
   # Prefer an institutional page over its independent official-gazette duplicate.
-  if (bool(row.get('kariyer')),not row['source'].startswith('Resmî Gazete'))>(bool(old.get('kariyer')),not old['source'].startswith('Resmî Gazete')):
+  if (not row.get('recheckReason'),bool(row.get('kariyer')),not row['source'].startswith('Resmî Gazete'))>(not old.get('recheckReason'),bool(old.get('kariyer')),not old['source'].startswith('Resmî Gazete')):
    out.pop(old['id']);out[row['id']]=row;keys[sig]=row['id']
  return list(out.values())
 def rss_plan(feed,sources,found,registry):
@@ -570,16 +583,48 @@ def discover(pair):
  except Exception as e:err=reason(e)
  return name,dict(url=u,count=len(found),error=err,miss=0),found
 
+def previous_rows(path,at):
+ # The published snapshot is committed to main by Actions; it survives runners.
+ if not path.exists():return []
+ raw=path.read_text()
+ if not raw.startswith('window.DATA='):raise ValueError('İlan hafızası okunamadı')
+ data=json.loads(raw[12:])
+ if data.get('version')!=9:return []
+ rows=data.get('rows',[])+data.get('timed',{}).get('rows',[])
+ return [r for r in rows if r.get('verifiedDates') is True and r.get('city') in TARGET_CITIES
+         and r.get('kind') in ('PDR','İdari') and ok(r.get('url',''))
+         and (active_window(r.get('start'),r.get('end'),r.get('clock'),False,at,r.get('opening',''))=='active'
+              or later_today(r.get('start'),r.get('end'),r.get('clock'),False,at,r.get('opening','')))]
+def add_previous_items(items,previous,sources,found):
+ for r in previous:
+  name=r['source'];url=r['url']
+  if name not in sources:continue
+  # A missing link is not a reason to forget a previously verified document.
+  # Honor an explicit new listing (including a revised/expired end date).
+  listed=next((x for x in found.get(name,[]) if x[1]==url),None)
+  items.setdefault(identity(url),(*listed,name) if listed else
+                   (r['title'].split(' · ',1)[0],url,r.get('sourceCity',''),'','',name))
+def keep_unreadable(previous,rows,failures,excluded,at):
+ for r in previous:
+  url=r['url']
+  if url in excluded or url not in failures or failures[url]=='HTTP 410' or r['id'] in rows:continue
+  if active_window(r['start'],r['end'],r.get('clock'),False,at,r.get('opening',''))!='active' and not later_today(r['start'],r['end'],r.get('clock'),False,at,r.get('opening','')):continue
+  # Never present an old verification as a new one; a fresh successful read replaces it.
+  rows[r['id']]=dict(r,recheckReason=failures[url],lastVerified=r.get('lastVerified') or r['seen'])
 def main():
  for f in Path(os.environ.get('KAMU_CACHE','.kamu-cache')).glob('*.json.gz'):
   if time.time()-f.stat().st_mtime>30*86400:f.unlink()
  sources=json.loads(Path('sources.json').read_text())
  registry=json.loads(Path('rss_routes.json').read_text())
  path=Path('docs/data.js')
- # Keep the full recent window each day (no stale, unverifiable rows from older runs).
+ previous=previous_rows(path,now)
+ # Keep the full recent window each day; also revisit still-valid known URLs.
  for i in range(21):
   day=now-timedelta(days=i)
   sources['Resmî Gazete '+day.strftime('%d.%m')]=day.strftime('https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/%Y/%m/%Y%m%d-4.htm')
+ for r in previous:
+  if r['source'].startswith('Resmî Gazete ') and r['source'] not in sources and source_domain(r['url'])=='resmigazete.gov.tr':
+   sources[r['source']]=r['url']
  status={};items={};found={};changes={};read_count=0
  with ThreadPoolExecutor(10) as pool:
   for name,st,links_ in pool.map(discover,sources.items()):
@@ -593,8 +638,10 @@ def main():
      items.setdefault(identity(url),(title,url,city,start,end,name))
  plans,extra=rss_plan(found.get('Kariyer Kapısı',[]),sources,found,registry)
  for v,item in extra.items():items[identity(v)]=item
+ add_previous_items(items,previous,sources,found)
  # Put institution pages first. One host must not occupy all worker slots.
- items=dict(sorted(items.items(),key=lambda x:(0 if x[1][1] in extra else 1 if not x[1][-1].startswith('Resmî Gazete') else 2)))
+ known={r['url'] for r in previous}
+ items=dict(sorted(items.items(),key=lambda x:(0 if x[1][1] in known else 1 if x[1][1] in extra else 2 if not x[1][-1].startswith('Resmî Gazete') else 3)))
 
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
  rows={};metadata={};blocked=0;failures={};excluded=set()
@@ -607,19 +654,28 @@ def main():
    st['uncertain']=st.get('uncertain',0)+meta.get('unverified_candidates',0)
    status[item[-1]]['miss']+=int(not readable)+miss+int(meta.get('unverified_candidates',0)>0)
    read_count+=int(readable)
+   original=next((t for t,u,*_ in found.get(item[-1],[]) if u==item[1]),item[0])
+   if any(correction_related(original,c,item[-1]) for c in changes.get(item[-1],[])) or (
+       not readable and any(r['url']==item[1] and ((item[3] and item[3]!=r['start']) or (item[4] and item[4]!=r['end'])) for r in previous)):
+    blocked+=1;status[item[-1]]['miss']+=1;excluded.add(item[1])
    if not readable:
     failures[item[1]]=meta.get('error','Okunamadı')
     st.setdefault('failed',[]).append(dict(cause=failures[item[1]],ref=identity(item[1])[:8]))
     print('Eksik belge',identity(item[1])[:8],item[-1],failures[item[1]],flush=True)
     continue
-   original=next((t for t,u,*_ in found.get(item[-1],[]) if u==item[1]),item[0])
-   if any(correction_related(original,c,item[-1]) for c in changes.get(item[-1],[])):
-    blocked+=1;status[item[-1]]['miss']+=1;excluded.add(item[1]);continue
+   if item[1] in excluded:continue
    newrows=[r for r in newrows if r.get('city') in TARGET_CITIES]
+   # A readable landing page with an unreadable attachment is not a reliable
+   # negative result. Never carry forward against fresh contrary evidence.
+   if not newrows and miss and not meta.get('notjob') and not meta.get('conflict') and any(
+       r['url']==item[1] and (not meta.get('start') or meta['start']==r['start']) and
+       (not meta.get('end') or meta['end']==r['end']) for r in previous):
+    failures[item[1]]='İlan eki tekrar okunamadı'
    st['openRoles']=st.get('openRoles',0)+len(newrows)
    metadata[item[1]]=(item[-1],meta)
    for row in newrows:
     rows[row['id']]=row
+ keep_unreadable(previous,rows,failures,excluded,now)
  publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,len(items),read_count,path)
 
 def detail_match(title,meta,name):
@@ -689,7 +745,9 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  notices=[]
  data=dict(version=9,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
- path.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
+ tmp=path.with_suffix('.tmp')
+ tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
+ tmp.replace(path)
  print('RSS kurum doğrulama:',resolved,'/',len(plans),'aktif:',active,'nedenler:',dict(reasons),flush=True)
  print('Kadro:',len(unique),'diğer açık kurum ilanı:',len(notices),'okunan:',read_count,'/',inspected,flush=True)
 if __name__=='__main__':main()
