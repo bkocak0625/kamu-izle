@@ -35,9 +35,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .kamu-cache
-          key: pdf-v6-${{ hashFiles('documents.py', 'positions.py', 'scan.py', 'iskur_http.py') }}-${{ github.run_id }}
+          key: pdf-v6-${{ hashFiles('documents.py', 'positions.py', 'scan.py', 'iskur_http.py', 'iskur_index.py') }}-${{ github.run_id }}
           restore-keys: |
-            pdf-v6-${{ hashFiles('documents.py', 'positions.py', 'scan.py', 'iskur_http.py') }}-
+            pdf-v6-${{ hashFiles('documents.py', 'positions.py', 'scan.py', 'iskur_http.py', 'iskur_index.py') }}-
             pdf-v6-
       - name: Kurum sitelerini tara
         if: github.event_name != 'push' || steps.check.outputs.ready != 'true'

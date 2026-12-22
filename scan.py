@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from lxml import html, etree
 from documents import html_tables, office, pdf_tables
 import iskur_http
+import iskur_index
 from positions import candidates, ROLE
 from periods import dates,period,D
 from rules import norm,date,publication,classify,candidate_title,SKIP,NONJOB,MONTHS,RECRUIT
@@ -54,7 +55,7 @@ def get(u):
  if source_domain(u)=='resmigazete.gov.tr':
   with gazette_gate:return raw_get(u)
  if source_domain(u)=='iskur.gov.tr':
-  with iskur_gate:return iskur_http.fetch(u)
+  with iskur_gate:return iskur_http.fetch_index(u) if "/ilanlar/" in urlparse(u).path else iskur_http.fetch(u)
  return raw_get(u)
 def doc(b):
  try:return html.fromstring(b.decode('utf-8-sig'))
@@ -281,6 +282,9 @@ def links(name,u,errors):
  if name=='Kariyer Kapısı':
   yield from kariyer_rss(get(KARIYER_RSS),errors)
   return
+ if name.startswith('İŞKUR'):
+  rows,_,_,_,issues=iskur_index.collect(u,get,norm,date,today,reason)
+  errors.extend(issues);yield from rows;return
  raw=get(u);a=doc(raw)
  if name=='Eskişehir BB RSS':
   root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True))
@@ -295,29 +299,6 @@ def links(name,u,errors):
   for l in listing:
    title=txt(l);start,end=range_sbb(title)
    if (candidate_title(title) or recruitment_title(title)) and not re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)):yield title,urljoin(u,l.get('href')),'',start,end
- elif name.startswith('İŞKUR'):
-  pages=[]
-  for g in a.xpath('//*[@data-iladi and @data-count]'):
-   if not g.get('data-count','').isdigit() or int(g.get('data-count'))==0:continue
-   city=next((c for c in TARGET_CITIES if norm(c)==norm(g.get('data-iladi',''))),'')
-   if not city:continue
-   pages.append((u+'?'+urlencode(dict(idId=g.get('id'),il=city)),city,None))
-  if not pages and not a.xpath('//*[@data-iladi and @data-count]'):errors.append('İl seçimi okunamadı')
-  for v,city,page in pages:
-   if page is None:
-    try:page=doc(get(v))
-    except Exception:errors.append(city);continue
-   rows=page.xpath('//*[@data-file-url]')
-   if city and not rows:errors.append(city)
-   for l in rows:
-    td=l.xpath('./td')
-    if len(td)<2:errors.append('satır');continue
-    title=txt(td[1])+' · '+txt(td[0]).split('(')[0].strip()
-    listed=date(txt(td[0]))
-    # Midnight removal marks the end of the preceding calendar day.
-    if listed and re.search(r'\b00:00(?::00)?\b',txt(td[0])):
-     listed=(Day.fromisoformat(listed)-timedelta(days=1)).isoformat()
-    yield title,urljoin(v,l.get('data-file-url')),city,'',listed
  elif name.startswith('Resmî Gazete'):
   # The official index links to separate documents with institution names only.
   rows=a.xpath('//a[contains(translate(@href,"PDF","pdf"),".pdf")]')
@@ -567,6 +548,9 @@ def safe_inspect(item):
 def discover(pair):
  name,u=pair;errors=[];found=[]
  if name=='Kariyer Kapısı':u=KARIYER_RSS
+ if name.startswith('İŞKUR'):
+  rows,fresh,stale,states,issues=iskur_index.collect(u,get,norm,date,today,reason)
+  return name,dict(url=u,count=len(fresh),error='; '.join(issues),miss=0,cityIndex=states,catalogRecovered=len(stale),_fresh=list(fresh),_stale=list(stale)),rows
  try:
   found=list(links(name,u,errors))
   err='; '.join(errors[:3])+(' (+'+str(len(errors)-3)+')' if len(errors)>3 else '') if errors else ''
@@ -602,6 +586,15 @@ def keep_unreadable(previous,rows,failures,excluded,at):
   if active_window(r['start'],r['end'],r.get('clock'),False,at,r.get('opening',''))!='active' and not later_today(r['start'],r['end'],r.get('clock'),False,at,r.get('opening','')):continue
   # Never present an old verification as a new one; a fresh successful read replaces it.
   rows[r['id']]=dict(r,recheckReason=failures[url],lastVerified=r.get('lastVerified') or r['seen'])
+def iskur_previous_state(previous,status,fresh):
+ # A prior link absent from a confirmed complete city directory is withdrawn.
+ # A directory outage is not evidence of expiry or cancellation.
+ withdrawn=set();pending=set()
+ for r in previous:
+  if not r['source'].startswith('İŞKUR') or r['url'] in fresh:continue
+  state=status.get(r['source'],{}).get('cityIndex',{}).get(r.get('sourceCity') or r['city'],{}).get('state')
+  (withdrawn if state=='ok' else pending).add(r['url'])
+ return withdrawn,pending
 def main():
  iskur_http.prune()
  for f in Path(os.environ.get('KAMU_CACHE','.kamu-cache')).glob('*.json.gz'):
@@ -617,10 +610,11 @@ def main():
  for r in previous:
   if r['source'].startswith('Resmî Gazete ') and r['source'] not in sources and source_domain(r['url'])=='resmigazete.gov.tr':
    sources[r['source']]=r['url']
- status={};items={};found={};changes={};read_count=0
+ status={};items={};found={};changes={};read_count=0;iskur_fresh=set();iskur_stale=set()
  with ThreadPoolExecutor(10) as pool:
   for name,st,links_ in pool.map(discover,sources.items()):
    if st['error']=='İlgili ilan bağlantısı yok veya liste yapısı doğrulanamadı':st['error']='Duyuru listesi doğrulanamadı'
+   iskur_fresh.update(st.pop('_fresh',[]));iskur_stale.update(st.pop('_stale',[]))
    status[name]=st;found[name]=links_;print(name,st,flush=True)
    if name=='Kariyer Kapısı':continue
    for title,url,city,start,end in links_:
@@ -630,13 +624,15 @@ def main():
      items.setdefault(identity(url),(title,url,city,start,end,name))
  plans,extra=rss_plan(found.get('Kariyer Kapısı',[]),sources,found,registry)
  for v,item in extra.items():items[identity(v)]=item
- add_previous_items(items,previous,sources,found)
+ withdrawn,previous_pending=iskur_previous_state(previous,status,iskur_fresh)
+ iskur_stale.update(previous_pending)
+ add_previous_items(items,[r for r in previous if r['url'] not in withdrawn],sources,found)
  # Put institution pages first. One host must not occupy all worker slots.
  known={r['url'] for r in previous}
  items=dict(sorted(items.items(),key=lambda x:(0 if x[1][1] in known else 1 if x[1][1] in extra else 2 if not x[1][-1].startswith('Resmî Gazete') else 3)))
 
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
- rows={};metadata={};blocked=0;failures={};excluded=set()
+ rows={};metadata={};blocked=0;failures={};excluded=set(withdrawn)
  # Separate slow İŞKUR transfers from all other document workers.
  with ThreadPoolExecutor(7) as pool, ThreadPoolExecutor(1) as iskur_pool:
   pending=[(item,(iskur_pool if source_domain(item[1])=='iskur.gov.tr' else pool).submit(safe_inspect,item)) for item in items.values()]
@@ -669,6 +665,9 @@ def main():
    st['openRoles']=st.get('openRoles',0)+len(newrows)
    metadata[item[1]]=(item[-1],meta)
    for row in newrows:
+    if row['url'] in iskur_stale and row['url'] not in iskur_fresh:
+     row['recheckReason']='İlan PDF’si okundu; İŞKUR il listesi yeniden doğrulanamadı'
+     row['lastVerified']=row['seen']
     rows[row['id']]=row
  keep_unreadable(previous,rows,failures,excluded,now)
  publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,len(items),read_count,path)
@@ -738,7 +737,7 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,iskurTransport=2,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=3,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  tmp=path.with_suffix('.tmp')
  tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
