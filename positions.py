@@ -100,9 +100,21 @@ def header_map(row):
   elif re.search(r'gorev yeri|istihdam yeri|calisma yeri|gorev yapilacak il|^il(?:/ilce)?$|^ilce$|calisma adresi',n):m['loc']=i
   elif re.search(r'kpss|taban puan|puan turu',n):m.setdefault('score',[]).append(i)
  return m
+def central_notice(title,body):
+ # A condition forbidding earlier centralized placement is common in
+ # individual recruitments; it is not itself a central placement notice.
+ pattern=r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu'
+ if re.search(pattern,norm(title)):return True
+ if re.search(r'osym tarafindan (?:merkezi )?yerlestirme (?:yapilacaktir|yapilacak|gerceklestirilecektir)',norm(body[:2000])):return True
+ for line in body.splitlines()[:6]:
+  n=norm(line).strip()
+  if len(n)<=180 and re.match(r'^(?:osym |kpss[- ]?20\d\d/\d |kamu personel secme sinavi )?(?:merkezi yerlestirme|tercih kilavuzu|kpss[- ]?20\d\d/\d)',n):
+   return True
+ return False
+
 def candidates(title,body,tables,exam_year='2026',generalized=False):
  header=norm(title+' '+body[:600])
- if re.search(((r'sosyal yardimlasma|\bsydv\b|' if not generalized else '')+r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|ogretim uyesi alim|ogretim elemani alim|akademik personel alim'),header) or re.search(NONJOB,norm(title)):return []
+ if central_notice(title,body) or re.search(((r'sosyal yardimlasma|\bsydv\b|' if not generalized else '')+r'ogretim uyesi alim|ogretim elemani alim|akademik personel alim'),header) or re.search(NONJOB,norm(title)):return []
  results=[]; had_table=False
  for table in tables:
   h={}
