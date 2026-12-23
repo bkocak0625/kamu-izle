@@ -169,6 +169,29 @@ class KariyerRecoveryTests(unittest.TestCase):
    self.assertEqual(scan.safe_inspect_rss((self.title,self.seed)),success);self.assertEqual(p.call_count,2)
   with patch('scan.safe_inspect',return_value=failure('HTTP 403')) as p:
    scan.safe_inspect_rss((self.title,self.seed));p.assert_called_once()
+ def test_nonempty_index_still_searches_for_missing_rss_title(self):
+  other=('Başka bir personel alımı',self.seed,'','','')
+  target=(self.title,self.alt,'','','')
+  with patch('scan.discover',side_effect=[(self.name,{'count':1,'error':''},[other]),(self.name,{'count':1,'error':''},[target])]) as d:
+   _,st,found=scan.discover_rss_indexes((self.name,self.sources[self.name]),{self.name:[self.alt]}, {self.name:[self.title]})
+  self.assertEqual(found,[other,target]);self.assertEqual(st['count'],2)
+ def test_trusted_copy_and_conflicting_dates(self):
+  meta={self.alt:(self.name,self.meta)}
+  args=(self.name,self.rss,self.title,[self.seed,self.alt],'seed',self.sources)
+  self.assertEqual(scan.resolve_rss(*args,meta,set(),[self.alt]),[self.alt])
+  meta[self.seed]=(self.name,dict(self.meta,end='2027-01-05'))
+  self.assertEqual(scan.resolve_rss(*args,meta,set(),[self.alt]),[self.seed,self.alt])
+  self.assertEqual(scan.resolve_rss(*args,meta,{self.alt},[self.alt]),[self.alt])
+ def test_delayed_retry_only_transient_rss(self):
+  one=(self.title,self.seed);two=(self.title,self.alt)
+  results={self.seed:([],False,0,{'error':'Zaman aşımı'}),self.alt:([],False,0,{'error':'HTTP 403'})}
+  with patch('scan.rss_retry',return_value=([],True,0,self.meta)) as d:
+   retried,recovered=scan.recover_rss_documents(results,[one,two],{self.seed:one,self.alt:two})
+  self.assertEqual(retried,{self.seed});self.assertEqual(recovered,retried);d.assert_called_once_with(one)
+ def test_explicit_application_clock_suffixes(self):
+  body="Yarışma sınavı için başvurular, 14 Aralık 2026 Pazartesi günü saat 09.00dan, 31 Aralık 2026 Perşembe günü saat 17.00a kadar, Kariyer Kapısı platformu üzerinden elektronik ortamda yapılacaktır."
+  self.assertEqual(scan.period(body),('2026-12-14','2026-12-31','17:00',False,'09:00'))
+  self.assertEqual(scan.period(body.replace('başvurular','mülakatlar'))[:2],('',''))
  def test_extensionless_attachments_require_context(self):
   self.assertTrue(scan.labelled_attachment('https://personel.munzur.edu.tr/Eklenti/125','İlan Metni',self.seed))
   self.assertFalse(scan.labelled_attachment('https://personel.munzur.edu.tr/duyuru/125','İlan Metni',self.seed))

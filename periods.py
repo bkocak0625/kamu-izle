@@ -71,6 +71,9 @@ def period(body):
      b=date(x[0]);a=datetime.fromisoformat(b).replace(day=int(short[1])).date().isoformat()
      if a<=b:add(a,b,'',time_after(seg[x.end():]))
     except ValueError:pass
+ # Some official texts attach Turkish case suffixes directly to clock values.
+ for m in re.finditer(LABEL+r"\s*[, :]*("+D+r")\s*(?:tarihinde\s*)?saat\s*("+TIME+r")\s*['’]?(?:dan|den|tan|ten)\s*[, ]*("+D+r")\s*(?:tarihinde\s*)?saat\s*("+TIME+r")\s*['’]?(?:a|e|ya|ye)?\s*kadar",s):
+  add(date(m[1]),date(m[3]),m[2].replace('.',':').zfill(5),m[4].replace('.',':').zfill(5))
  for pat,is_end in [(START,False),(END,True)]:
   for m in re.finditer(pat+r'(?: ve saati)?\s*[:\- ]*('+D+r')',s):
    v=date(m[1]);c=time_after(s[m.end():])
