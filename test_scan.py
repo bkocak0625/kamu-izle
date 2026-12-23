@@ -192,6 +192,40 @@ class KariyerRecoveryTests(unittest.TestCase):
   body="Yarışma sınavı için başvurular, 14 Aralık 2026 Pazartesi günü saat 09.00dan, 31 Aralık 2026 Perşembe günü saat 17.00a kadar, Kariyer Kapısı platformu üzerinden elektronik ortamda yapılacaktır."
   self.assertEqual(scan.period(body),('2026-12-14','2026-12-31','17:00',False,'09:00'))
   self.assertEqual(scan.period(body.replace('başvurular','mülakatlar'))[:2],('',''))
+ def test_gazette_exact_route_and_reject_wrong_issuer(self):
+  v='https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261215-4-14.pdf'
+  route={'gazette':{'abc':[self.name,v,'Munzur Üniversitesi','Sözleşmeli Büro Personeli Alım İlanı']}}
+  meta=dict(self.meta,issuerHead='munzur universitesi rektorlugunden sozlesmeli buro personeli alim ilani',headline='munzur universitesi rektorlugunden sozlesmeli buro personeli alim ilani')
+  docs={v:('Resmî Gazete 15.12',meta)}
+  self.assertEqual(scan.gazette_choice(self.name,self.rss,self.title,route,docs,set()),[v])
+  self.assertFalse(scan.gazette_choice(self.name,self.rss,self.title,route,docs,{v}))
+  bad={v:('Resmî Gazete 15.12',dict(meta,issuerHead='baska universite'))}
+  self.assertFalse(scan.gazette_choice(self.name,self.rss,self.title,route,bad,set()))
+  bad={v:('Resmî Gazete 15.12',dict(meta,links={'https://kariyerkapisi.gov.tr/IlanDetay?i=dead'}))}
+  self.assertFalse(scan.gazette_choice(self.name,self.rss,self.title,route,bad,set()))
+ def test_gazette_conflict_and_no_duplicate_download(self):
+  v='https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261215-4-14.pdf'
+  registry={'gazette':{'abc':[self.name,v,'Munzur Üniversitesi','Sözleşmeli Büro Personeli Alım İlanı']}}
+  plans={self.rss:(self.name,[self.seed],'seed')}
+  items={scan.identity(v):('Kurum',v,'','','','Resmî Gazete 15.12')}
+  scan.add_gazette_items(items,plans,registry,{},self.sources)
+  self.assertEqual(len(items),1)
+  docs={v:('Resmî Gazete 15.12',self.meta),self.seed:(self.name,dict(self.meta,end='2027-01-05'))}
+  self.assertEqual(scan.cross_source_conflict(self.rss,self.name,[self.seed],registry,docs,set()),{v,self.seed})
+  self.assertEqual(scan.cross_source_conflict(self.rss,self.name,[self.seed],registry,{}, {self.seed}),{v,self.seed})
+ def test_gazette_generic_head_no_match(self):
+  self.assertFalse(scan.gazette_head_match(self.name+' - Personel alımı','munzur universitesi sozlesmeli personel alimi',self.name))
+  self.assertTrue(scan.gazette_head_match(self.name+' - Sözleşmeli Bilişim Personeli Yazılım Uzmanı Alımı','munzur universitesi bilisim yazilim uzmani alim',self.name))
+ def test_application_range_repeated_label(self):
+  self.assertEqual(scan.period('Sınav başvuruları 17/12/2026 tarihinde başlayacak ve başvurular 04/01/2027 tarihi saat 15:00’da sona erecektir.'),('2026-12-17','2027-01-04','15:00',False,''))
+ def test_central_condition_does_not_exclude_independent_recruitment(self):
+  body='Personel alım ilanı. Merkezi yerleştirme sonucu herhangi bir kadroya yerleştirilmemiş olmak.'
+  self.assertFalse(scan.central_notice('Kurum personel alımı',body))
+  self.assertTrue(scan.central_notice('Kurum ilanı','ÖSYM tarafından yerleştirme yapılacaktır.'))
+  self.assertTrue(scan.central_notice('KPSS-2026/2 tercih kılavuzu',body))
+ def test_municipal_slug_no_result_or_navigation(self):
+  a=scan.doc(b'<article><a href="/duyurular/personel-alim-ilani">Detay</a><a href="/duyurular/memur-alim-ilani">Basvuru sonuclari</a><a href="/duyurular/">Duyurular</a></article>')
+  self.assertEqual([v for _,v,*_ in scan.generic_links(a,'https://test.bel.tr/')],['https://test.bel.tr/duyurular/personel-alim-ilani'])
  def test_extensionless_attachments_require_context(self):
   self.assertTrue(scan.labelled_attachment('https://personel.munzur.edu.tr/Eklenti/125','İlan Metni',self.seed))
   self.assertFalse(scan.labelled_attachment('https://personel.munzur.edu.tr/duyuru/125','İlan Metni',self.seed))
