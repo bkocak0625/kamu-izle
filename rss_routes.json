@@ -30,7 +30,7 @@
     ],
     "7022fcd3-a485-44ee-ab68-bb56896925a1": [
       "Ankara Kalkınma Ajansı",
-      "https://www.ankaraka.org.tr/en/node/5487"
+      "https://www.ankaraka.org.tr/ankara-kalkinma-ajansi-personel-alim-ilani-4"
     ],
     "6feffd44-bc2b-44ce-99d3-a71e39292cb4": [
       "İpekyolu Kalkınma Ajansı",
@@ -91,6 +91,50 @@
     "28d3c018-8533-4786-914c-4566328ad160": [
       "Hazine ve Maliye Bakanlığı",
       "https://www.hmb.gov.tr/duyuru/hazine-ve-maliye-bakanligi-stajyer-muhasebat-kontroloru-alimina-iliskin-duyuru-3"
+    ],
+    "976153f5-4389-4e48-bbc9-15e646572b48": [
+      "Türk İşbirliği ve Koordinasyon Ajansı Başkanlığı",
+      "https://tika.gov.tr/announcement/turk-isbirligi-ve-koordinasyon-ajansi-baskanligi-tika-sozlesmeli-alan-uzmani-alim-ilani/"
+    ],
+    "54ca1398-d1f3-4153-b224-432afdb2fbfc": [
+      "Siber Güvenlik Başkanlığı",
+      "https://siberguvenlik.gov.tr/haberler/detay/personel_alim_duyurusu"
+    ],
+    "8b68c185-3965-4745-8d95-c855af9ef0ca": [
+      "Trabzon Üniversitesi",
+      "https://personel.trabzon.edu.tr/Duyuru/12542/sozlesmeli-personel-alim-ilani-2026-2"
+    ],
+    "cf61ced7-43f8-45d4-ba72-ba73e2a2327e": [
+      "Sağlık Bakanlığı",
+      "https://sbsgm.saglik.gov.tr/TR-129253/sozlesmeli-bilisim-personeli-alim-ilani-yayimlanmistir.html"
+    ],
+    "915adc42-fec7-44d3-8d32-e06ee2a1b327": [
+      "Devlet Tiyatroları Genel Müdürlüğü",
+      "https://www.devtiyatro.gov.tr/duyurular/tc-kultur-ve-turizm-bakanligi-devlet-tiyatrolari-genel-mudurlugu-4b-sozlesmeli-personel-alimi-ilani-4b"
+    ],
+    "45383e1b-0989-4dd0-9af9-f32cec0b63b5": [
+      "Kültür ve Turizm Bakanlığı",
+      "https://pgm.ktb.gov.tr/TR-480871/6-sozlesmeli-restorator-alimi-hakkinda-duyuru-08122026.html"
+    ],
+    "0c36199b-a675-4ed5-b418-7df9decea6fa": [
+      "Tarım ve Orman Bakanlığı",
+      "https://www.tarimorman.gov.tr/Duyuru/2755/Tarim-Ve-Orman-Uzman-Yardimciligi-Yarisma-Sinavi-Ilani"
+    ],
+    "6d916fc5-05d8-4480-b0ba-fde8bce2c571": [
+      "Kültür ve Turizm Bakanlığı",
+      "https://pgm.ktb.gov.tr/TR-480262/kultur-ve-turizm-uzman-yardimciligi-yarisma-sinav-duyurusu-24112026.html"
+    ],
+    "94601122-d801-4b92-903d-5af34ac94338": [
+      "Tarım ve Orman Bakanlığı",
+      "https://www.tarimorman.gov.tr/PERGEM/Duyuru/656/Tarim-Ve-Orman-Bakanligi-Sozlesmeli-Gemi-Adami-Alim-Ilani"
+    ],
+    "77de54d9-3a42-4d02-95f7-5d843fba5a11": [
+      "Balıkesir Üniversitesi",
+      "https://personel.balikesir.edu.tr/duyurular/balikesir-universitesi-rektorlugu-sozlesmeli-personel-alimi-ilani-202612230859"
+    ],
+    "e4593a8e-7d37-47f6-b284-f40018c9b3b9": [
+      "Sağlık Bakanlığı",
+      "https://yhgm.saglik.gov.tr/TR-129336/tasra-teskilati-hizmet-birimlerinde-istihdam-edilmek-uzere-8939-surekli-isci-alim-ilani.html"
     ]
   },
   "aliases": {
@@ -178,5 +222,45 @@
         "2026-12-31"
       ]
     }
+  },
+  "indexes": {
+    "Türk İşbirliği ve Koordinasyon Ajansı Başkanlığı": [
+      "https://tika.gov.tr/"
+    ],
+    "Hacettepe Üniversitesi": [
+      "https://www.bidb.hacettepe.edu.tr/tr"
+    ],
+    "Sağlık Bakanlığı": [
+      "https://sbsgm.saglik.gov.tr/",
+      "https://teftis.saglik.gov.tr/"
+    ],
+    "Tarım ve Orman Bakanlığı": [
+      "https://www.tarimorman.gov.tr/Duyurular"
+    ],
+    "Ankara Kalkınma Ajansı": [
+      "https://www.ankaraka.org.tr/haberler"
+    ],
+    "Kültür ve Turizm Bakanlığı": [
+      "https://www.ktb.gov.tr/"
+    ],
+    "Trabzon Üniversitesi": [
+      "https://trabzon.edu.tr/Duyuru"
+    ]
+  },
+  "institutions": {
+    "Selçuk Üniversitesi": "https://selcuk.edu.tr/",
+    "Sivas Bilim ve Teknoloji Üniversitesi": "https://personel.sivas.edu.tr/duyurular",
+    "Munzur Üniversitesi": "https://www.munzur.edu.tr/duyurular",
+    "Atatürk Üniversitesi": "https://atauni.edu.tr/personel-daire-baskanligi/",
+    "İpekyolu Kalkınma Ajansı": "https://ika.org.tr/duyurular",
+    "Mardin Artuklu Üniversitesi": "https://www.artuklu.edu.tr/tr/personel-daire-baskanligi/duyurular",
+    "Marmara Üniversitesi": "https://pdb.marmara.edu.tr/",
+    "Çanakkale Onsekiz Mart Üniversitesi": "https://personel.comu.edu.tr/",
+    "Bursa Teknik Üniversitesi": "https://personel.btu.edu.tr/",
+    "Kuzey Anadolu Kalkınma Ajansı": "https://www.kuzka.gov.tr/",
+    "Türkiye Su Enstitüsü": "https://www.suen.gov.tr/duyurular",
+    "Trabzon Üniversitesi": "https://personel.trabzon.edu.tr/Duyuru",
+    "Kıyı Emniyeti Genel Müdürlüğü": "https://www.kiyiemniyeti.gov.tr/",
+    "Balıkesir Üniversitesi": "https://personel.balikesir.edu.tr/duyurular"
   }
 }

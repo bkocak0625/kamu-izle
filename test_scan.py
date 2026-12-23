@@ -125,3 +125,62 @@ class ActiveAndInstitutionTests(unittest.TestCase):
  def test_upcoming_excluded(self):
   with patch('scan.today','2026-12-20'),patch('scan.read',return_value=('Başvuru tarihleri 25.12.2026-11.01.2027',0,[[['Unvan','Aranan Nitelikler'],['Büro personeli','Herhangi bir lisans mezunu olmak']]])):
    self.assertEqual(scan.inspect(('Kurum personel alım ilanı','https://test.gov.tr/ilan','','','','Kurum'))[0],[])
+
+class KariyerRecoveryTests(unittest.TestCase):
+ def setUp(self):
+  self.name='Munzur Üniversitesi'
+  self.rss='https://kariyerkapisi.gov.tr/IlanDetay?i=abc'
+  self.title=self.name+' Rektörlüğü - 20 Adet Sözleşmeli Büro Personeli Alımı'
+  self.seed='https://www.munzur.edu.tr/duyurular/ilan'
+  self.alt='https://personel.munzur.edu.tr/duyurular/ilan'
+  self.sources={self.name:'https://www.munzur.edu.tr/'}
+  self.meta=dict(title='20 Adet Sözleşmeli Büro Personeli Alımı',headline='20 adet sozlesmeli buro personeli alimi',dates=True,criteria=True,missing=0,links=set(),start='2026-12-21',end='2027-01-04',clock='17:00')
+ def test_register_only_known_active_issuers(self):
+  registry={'institutions':{self.name:self.sources[self.name],'Başka Üniversite':'https://example.edu.tr/','Geçersiz Kurum':'https://example.com/'}}
+  feed=[(self.title,self.rss,'','',''),('Geçersiz Kurum - İlan',self.rss,'','','')]
+  sources=scan.register_rss_sources({},feed,[],registry)
+  self.assertEqual(sources,self.sources)
+  p,e=scan.rss_plan(feed[:1],sources,{},dict(seeds={'abc':[self.name,self.seed]}))
+  self.assertEqual(p[self.rss],(self.name,[self.seed],'seed'))
+  self.assertIn(self.seed,e)
+ def test_exact_backlink_on_subdomain(self):
+  meta={self.alt:('Personel Daire Başkanlığı',dict(self.meta,links={self.rss}))}
+  self.assertEqual(scan.resolve_rss(self.name,self.rss,self.title,[self.seed],'seed',self.sources,meta,set()),[self.alt])
+ def test_seed_failure_uses_complete_title_evidence(self):
+  meta={self.alt:(self.name,self.meta)}
+  self.assertEqual(scan.resolve_rss(self.name,self.rss,self.title,[self.seed],'seed',self.sources,meta,set()),[self.alt])
+  other='https://www.other.edu.tr/ilan'
+  self.assertEqual(scan.resolve_rss(self.name,self.rss,self.title,[self.seed],'seed',self.sources,{other:(self.name,self.meta)},set()),[self.seed])
+ def test_correction_not_bypassed(self):
+  self.assertEqual(scan.resolve_rss(self.name,self.rss,self.title,[self.seed],'seed',self.sources,{self.alt:(self.name,self.meta)},{self.seed}),[self.seed])
+ def test_conflicting_guid_not_bypassed(self):
+  meta={self.seed:(self.name,dict(self.meta,links={'https://kariyerkapisi.gov.tr/IlanDetay?i=dead'})),self.alt:(self.name,self.meta)}
+  self.assertEqual(scan.resolve_rss(self.name,self.rss,self.title,[self.seed],'seed',self.sources,meta,set()),[self.seed])
+ def test_alternative_index_only_same_official_domain(self):
+  primary=self.sources[self.name]
+  with patch('scan.discover',side_effect=[(self.name,{'count':0,'error':'Zaman aşımı'},[]),(self.name,{'count':1,'error':''},[(self.title,self.alt,'','','')])]) as get:
+   _,st,rows=scan.discover_rss_indexes((self.name,primary),{self.name:['https://example.edu.tr/',self.alt]})
+  self.assertEqual(st['alternateIndex'],self.alt)
+  self.assertEqual(len(rows),1); self.assertEqual(get.call_count,2)
+ def test_transient_retry_and_no_403_retry(self):
+  failure=lambda reason:([],False,0,{'error':reason})
+  success=([],True,0,self.meta)
+  with patch('scan.safe_inspect',side_effect=[failure('Zaman aşımı'),success]) as p,patch('scan.time.sleep'):
+   self.assertEqual(scan.safe_inspect_rss((self.title,self.seed)),success);self.assertEqual(p.call_count,2)
+  with patch('scan.safe_inspect',return_value=failure('HTTP 403')) as p:
+   scan.safe_inspect_rss((self.title,self.seed));p.assert_called_once()
+ def test_extensionless_attachments_require_context(self):
+  self.assertTrue(scan.labelled_attachment('https://personel.munzur.edu.tr/Eklenti/125','İlan Metni',self.seed))
+  self.assertFalse(scan.labelled_attachment('https://personel.munzur.edu.tr/duyuru/125','İlan Metni',self.seed))
+  self.assertFalse(scan.labelled_attachment('https://external.edu.tr/dosya/125','İlan Metni',self.seed))
+ def test_relative_pdf_attachment_uses_official_base(self):
+  parent='https://example.edu.tr/duyuru/2026'
+  page=b'<html><head><base href="https://example.edu.tr/"></head><body><article><p>Personel alim duyurusu. Basvuru sartlari ve tarihler asagidaki resmi ilan ekinde belirtilmektedir.</p><a href="indir/official.pdf-123">Indir</a></article></body></html>'
+  def fetch(u):
+   if u==parent:return page
+   if u=='https://example.edu.tr/indir/official.pdf-123':return b'%PDF test'
+   raise AssertionError(u)
+  with patch('scan.get',side_effect=fetch),patch('scan.extract_pdf',return_value=('Asil belge',0,[])):
+   body,miss,_=scan.read(parent)
+   self.assertIn('Asil belge',body);self.assertEqual(miss,0)
+  scan.read.cache_clear()

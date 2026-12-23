@@ -192,6 +192,9 @@ def read(u,depth=0):
   kariyer_title=' '.join(a.xpath('//title/text()'))
   if not kariyer_title.strip() or norm(kariyer_title)=='kariyer kapisi' or len(txt(a.xpath('//body')[0] if a.xpath('//body') else a))<250:
    raise ValueError('RSS ilanı bulundu; Kariyer Kapısı ayrıntısı yüklenmedi')
+ bases=a.xpath('//base/@href')
+ base=urljoin(u,bases[0]) if bases else u
+ if not ok(base) or source_domain(base)!=source_domain(u):base=u
  for n in a.xpath('//script|//style|//header|//footer|//nav|//aside'):n.drop_tree()
  main=a.xpath('//*[@id="div_print"]') if source_domain(u)=='saglik.gov.tr' else []
  if not main:main=a.xpath('//article|//main|//*[@id="content"]')
@@ -202,13 +205,16 @@ def read(u,depth=0):
  if len(s)<150 or ('basvuru' in norm(txt(body)) and 'basvuru' not in norm(s)):s=txt(body)
  # Preserve public application links that are rendered as 'click here'.
  for href in body.xpath('.//a/@href'):
-  v=urljoin(u,href)
+  v=urljoin(base,href)
   if ok(v) and urlparse(v).hostname in ('kariyerkapisi.gov.tr','www.kariyerkapisi.gov.tr','www.turkiye.gov.tr','turkiye.gov.tr','isealimkariyerkapisi.cbiko.gov.tr'):
    s+='\nBaşvuru bağlantısı: '+v
  tables=html_tables(body);miss=0;seen=set()
  if not depth:
-  for link in body.xpath('.//a/@href|.//iframe/@src|.//embed/@src|.//object/@data'):
-   v=urldefrag(urljoin(u,'/'+link if link.startswith('uploads/') and source_domain(u)=='sivas.edu.tr' else link))[0]
+  for el in body.xpath('.//a[@href]|.//iframe[@src]|.//embed[@src]|.//object[@data]'):
+   link=el.get('href') or el.get('src') or el.get('data')
+   if not link:continue
+   label=txt(el) or el.get('title') or ''
+   v=urldefrag(urljoin(base,'/'+link if link.startswith('uploads/') and source_domain(u)=='sivas.edu.tr' else link))[0]
    if re.search(r'yonetmelik|mevzuat|kvkk|aydinlatma|kilavuz|yönerge|iletişim|akademik.takvim',unquote(v),re.I):continue
    if ytb_attachment(u,v):
     if v in seen:continue
@@ -219,7 +225,7 @@ def read(u,depth=0):
     except Exception as e:miss+=1;print('Kurum eki okunamadı:',reason(e),flush=True)
     continue
    if source_domain(v) not in (source_domain(u),'resmigazete.gov.tr') and not nameable_attachment(v):continue
-   if not (re.search(r'\.(?:pdf|docx|xlsx)(?:$|[?#])',v,re.I) or re.search(r'/(?:download|dosyaindir)/',v,re.I)) or not ok(v) or v in seen:continue
+   if not (re.search(r'\.(?:pdf|docx|xlsx)(?:-\d+)?(?:$|[?#])',v,re.I) or re.search(r'/(?:download|dosyaindir|indir)/',v,re.I) or labelled_attachment(v,label,u)) or not ok(v) or v in seen:continue
    if len(seen)>=12:miss+=1;break
    seen.add(v)
    try:part,partial,tt=read(v,1);s+='\n'+part;tables.extend(tt);miss+=partial
@@ -231,6 +237,14 @@ def read(u,depth=0):
     part,pm,tt=read(v,1);s+='\n'+part;tables.extend(tt);miss+=pm;break
  if 'doesn’t work properly without javascript' in s.lower() or 'doesn\'t work properly without javascript' in s.lower() or len(s)<100 or 'aradiginiz sayfa bulunamadi' in norm(s):raise ValueError('İlan metni okunamadı')
  return s,miss,tables
+def labelled_attachment(v,label,parent):
+ # Official file endpoints sometimes omit an extension. Require both a
+ # download-like address and a document label; never follow normal navigation.
+ if not ok(v) or source_domain(v)!=source_domain(parent):return False
+ n=norm(label)
+ if not re.search(r'\b(?:ek(?:[- ]?\d+)?|ilan metni|nitelik tablosu|kadro tablosu|pozisyon tablosu|basvuru kilavuzu|dosyayi indir|pdf)\b',n):return False
+ return bool(re.search(r'/(?:download|dosyaindir|indir|dosya|file|files|ek|eklenti|attachment|belge)(?:/|$)|[?&](?:download|file|dosya|attachment)=',v,re.I))
+
 def nameable_attachment(v):
  return bool(re.search(r'personel|ilan|kadro|pozisyon|nitelik|basvuru',norm(unquote(v))))
 def range_sbb(t):
@@ -387,6 +401,14 @@ def deduplicate(rows,sources,aliases):
   if (not row.get('recheckReason'),bool(row.get('kariyer')),not row['source'].startswith('Resmî Gazete'))>(not old.get('recheckReason'),bool(old.get('kariyer')),not old['source'].startswith('Resmî Gazete')):
    out.pop(old['id']);out[row['id']]=row;keys[sig]=row['id']
  return list(out.values())
+def register_rss_sources(sources,feed,previous,registry):
+ # Only curated official domains, and only issuers in today's feed or still
+ # active from the previous snapshot. No guessed domain or broad crawl.
+ catalog={**sources,**{n:u for n,u in registry.get('institutions',{}).items() if n not in sources and ok(u)}}
+ needed={issuer(t,catalog,registry.get('aliases',{})) for t,*_ in feed}
+ needed.update(r['source'] for r in previous)
+ return {**sources,**{n:catalog[n] for n in sorted(needed) if n in catalog and n not in sources}}
+
 def rss_plan(feed,sources,found,registry):
  plans={}; extra={}
  for title,url,*_ in feed:
@@ -394,15 +416,20 @@ def rss_plan(feed,sources,found,registry):
   name=issuer(title,sources,registry.get('aliases',{}))
   # Explicit, manually corroborated public links are tied to this GUID only.
   seed=registry.get('seeds',{}).get(guid)
-  if seed and name==seed[0] and seed[0] in sources and ok(seed[1]) and source_domain(seed[1])==source_domain(sources[seed[0]]):
-   name=seed[0];v=seed[1]
-   extra[v]=(title,v,'','','',name);plans[url]=(name,[v],'seed');continue
   if not name:
    plans[url]=('',[],'unmapped');continue
-  own=[x for x in found.get(name,[]) if ok(x[1]) and source_domain(x[1])==source_domain(sources[name])]
-  matched=[x[1] for x in own if title_match(title,x[0],name)]
-  # Every own-domain listing that is actually read can still yield an exact RSS backlink.
-  plans[url]=(name,list(dict.fromkeys(matched)), 'title' if len(set(matched))==1 else 'ambiguous')
+  # The ministry and its subdepartments can publish on different subdomains
+  # of the same registered official domain. Read these only for that issuer.
+  own=[x for items in found.values() for x in items if ok(x[1]) and source_domain(x[1])==source_domain(sources[name])]
+  matched=list(dict.fromkeys(x[1] for x in own if title_match(title,x[0],name)))
+  if seed and name==seed[0] and ok(seed[1]) and source_domain(seed[1])==source_domain(sources[name]):
+   v=seed[1];extra[v]=(title,v,'','','',name)
+   plans[url]=(name,[v]+[u for u in matched if u!=v],'seed');continue
+  if len(matched)==1:
+   v=matched[0];extra[v]=(title,v,'','','',name)
+  # A generic title is not proof. A unique distinctive title or an exact
+  # portal backlink will be checked against the official document below.
+  plans[url]=(name,matched,'title' if len(matched)==1 else 'ambiguous')
  return plans,extra
 def start_clock(body,a):
  if not a:return ''
@@ -560,6 +587,33 @@ def discover(pair):
  except Exception as e:err=reason(e)
  return name,dict(url=u,count=len(found),error=err,miss=0),found
 
+def discover_rss_indexes(pair, indexes):
+ name,st,found=discover(pair)
+ if found and not st['error']:return name,st,found
+ routes=indexes.get(name,[])
+ diagnostics=[]
+ for v in routes[:2]:
+  if not ok(v) or v==pair[1] or source_domain(v)!=source_domain(pair[1]):continue
+  _,alt,items=discover((name,v))
+  if items:
+   found=list(dict.fromkeys(found+items))
+   st['count']=len(found)
+   st['alternateIndex']=v
+   if not alt['error']:st['error']=''
+   else:st['error']=alt['error']
+   break
+  diagnostics.append(alt['error'] or 'Alternatif liste boş')
+ if diagnostics and not found:st['alternateErrors']=diagnostics
+ return name,st,found
+
+def safe_inspect_rss(item):
+ result=safe_inspect(item)
+ error=result[3].get('error','')
+ if result[1] or not (error in ('Zaman aşımı','Bağlantı kurulamadı','Kaynak yanıt vermedi') or re.fullmatch(r'HTTP 50[234](?: \(tekrar denendi\))?',error)):return result
+ # One bounded second attempt; never retry an explicit access denial.
+ time.sleep(1)
+ return safe_inspect(item)
+
 def previous_rows(path,at):
  # The published snapshot is committed to main by Actions; it survives runners.
  if not path.exists():return []
@@ -612,9 +666,12 @@ def main():
  for r in previous:
   if r['source'].startswith('Resmî Gazete ') and r['source'] not in sources and source_domain(r['url'])=='resmigazete.gov.tr':
    sources[r['source']]=r['url']
- status={};items={};found={};changes={};read_count=0;iskur_fresh=set();iskur_stale=set()
+ rss_name,rss_status,rss_found=discover(('Kariyer Kapısı',KARIYER_RSS))
+ sources=register_rss_sources(sources,rss_found,previous,registry)
+ status={rss_name:rss_status};items={};found={rss_name:rss_found};changes={};read_count=0;iskur_fresh=set();iskur_stale=set()
+ print(rss_name,rss_status,flush=True)
  with ThreadPoolExecutor(10) as pool:
-  for name,st,links_ in pool.map(discover,sources.items()):
+  for name,st,links_ in pool.map(lambda p:discover_rss_indexes(p,registry.get('indexes',{})),((n,u) for n,u in sources.items() if n!=rss_name)):
    if st['error']=='İlgili ilan bağlantısı yok veya liste yapısı doğrulanamadı':st['error']='Duyuru listesi doğrulanamadı'
    iskur_fresh.update(st.pop('_fresh',[]));iskur_stale.update(st.pop('_stale',[]))
    status[name]=st;found[name]=links_;print(name,st,flush=True)
@@ -638,7 +695,7 @@ def main():
  # Separate slow İŞKUR transfers from all other document workers.
  with ThreadPoolExecutor(7) as pool, ThreadPoolExecutor(1) as iskur_pool:
   iskur_items=[item for item in items.values() if source_domain(item[1])=='iskur.gov.tr']
-  pending={item[1]:pool.submit(safe_inspect,item) for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
+  pending={item[1]:pool.submit(safe_inspect_rss if item[1] in extra else safe_inspect,item) for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
   batch=iskur_pool.submit(iskur_queue.run,iskur_items,known,safe_inspect,iskur_http.PACING)
   iskur_results,retried,recovered=batch.result()
   for item in items.values():
@@ -692,6 +749,40 @@ def detail_match(title,meta,name):
  if not all(w in head.split() for w in distinctive):return False
  return bool(distinctive & set(key(meta['title']).split()))
 
+def resolve_rss(name,rss,title,urls,method,sources,metadata,excluded):
+ canonical=next(iter(portal_links(rss)),rss)
+ domain=source_domain(sources[name])
+ if method=='seed' and urls and urls[0] in excluded:return urls[:1]
+ def complete(u,m):
+  return u not in excluded and not m.get('notjob') and m.get('dates') and m.get('criteria') and not m.get('missing')
+ # A matching GUID on a freshly read official page is the strongest proof.
+ exact=[u for u,(n,m) in metadata.items() if source_domain(u)==domain and canonical in m.get('links',set())]
+ if exact:
+  if any(u in excluded for u in exact):return [u for u in exact if u in excluded][:1]
+  ready=[u for u in exact if complete(u,metadata[u][1])]
+  exact=ready or exact
+  if len(exact)>1:
+   versions={(metadata[u][1].get('start'),metadata[u][1].get('end'),metadata[u][1].get('clock'),metadata[u][1].get('headline')) for u in exact}
+   if len(versions)==1:return [urls[0] if urls and urls[0] in exact else exact[0]]
+  return exact
+ # Never recover around a known correction/withdrawal or conflicting portal GUID.
+ if method=='seed' and urls:
+  seed=urls[0]
+  if seed in excluded:return [seed]
+  if seed in metadata:
+   m=metadata[seed][1]
+   if m.get('links') and canonical not in m['links']:return [seed]
+   if complete(seed,m):return [seed]
+ if method=='title' and len(urls)==1:
+  u=urls[0]
+  if u in excluded or u in metadata and complete(u,metadata[u][1]):return [u]
+ # A retry can use only uniquely matching, complete institutional evidence.
+ alternatives=[u for u,(n,m) in metadata.items() if n==name and source_domain(u)==domain and complete(u,m) and not m.get('links') and detail_match(title,m,name)]
+ if len(alternatives)==1:return alternatives
+ if method=='seed' and urls:return urls[:1]
+ if method=='title' and len(urls)==1:return urls
+ return alternatives
+
 def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,inspected,read_count,path):
  at=datetime.now(ZoneInfo('Europe/Istanbul'))
  def eligible(r):
@@ -709,25 +800,23 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
    audit.append(dict(secondary=support,issuer=name or titles.get(rss,'').split(' - ')[0][:90],reason=cause,ref=identity(rss)[:8]))
    print('RSS kontrolü',identity(rss)[:8],titles.get(rss,'')[:160],cause,flush=True)
   canonical=next(iter(portal_links(rss)),rss)
-  exact=[v for v,(n,m) in metadata.items() if n==name and canonical in m.get('links',set()) and source_domain(v)==source_domain(sources[name])]
-  if len(exact)>1 and method=='seed' and urls[0] in exact:
-   versions={(urlparse(u).netloc,urlparse(u).path,metadata[u][1]['start'],metadata[u][1]['end'],metadata[u][1]['clock'],metadata[u][1]['headline']) for u in exact}
-   if len(versions)==1:exact=urls
-  selected=exact or (urls if method in ('seed','title') else [])
-  if name and not selected and rss in titles:
-   selected=[u for u,(n,meta) in metadata.items() if n==name and source_domain(u)==source_domain(sources[name]) and detail_match(titles[rss],meta,name)]
   if not name:reject('Kurum bulunamadı');continue
+  selected=resolve_rss(name,rss,titles.get(rss,''),urls,method,sources,metadata,excluded)
   if len(selected)!=1:reject('Birden çok olası duyuru' if selected else 'Kurum listesi okunamadı' if status.get(name,{}).get('error') and not found.get(name) else 'Aynı duyuru bulunamadı');continue
   v=selected[0]
   if v in excluded:reject('Düzeltme veya iptal kontrolü');continue
   if v not in metadata:reject(failures.get(v,'Kurum ilanı okunamadı'));continue
   n,m=metadata[v]
-  if n!=name or source_domain(v)!=source_domain(sources[name]) or v in used or (m.get('links') and canonical not in m['links']):
+  if (n!=name and canonical not in m.get('links',set())) or source_domain(v)!=source_domain(sources[name]) or v in used or (m.get('links') and canonical not in m['links']):
    reject('Kurum veya kayıt uyuşmadı');continue
   if m.get('notjob'):
    reject('Geçerli alım duyurusu doğrulanamadı');continue
   if not m['dates']:
    reject('Başvuru dönemi doğrulanamadı');continue
+  if m.get('missing'):
+   reject('İlan eki veya tablosu eksik');continue
+  if not m.get('criteria'):
+   reject('Mezuniyet veya başvuru şartları okunamadı');continue
   used.add(v);resolved+=1
   if not eligible(m):continue
   active+=int(opened(m))
@@ -746,7 +835,7 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,iskurTransport=4,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=4,rssTransport=1,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  tmp=path.with_suffix('.tmp')
  tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
