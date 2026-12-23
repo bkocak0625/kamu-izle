@@ -57,7 +57,7 @@ def period(body):
   if len(ds)>=2:
    y=ds[1];gap=seg[x.end():y.start()]
    gap=re.sub(r'\(baslangi[csg]\)','',gap)
-   if len(gap)<102 and re.fullmatch(r"[\s(),.:/0-9'\-]*(?:(?:tarih(?:inde|i|inden|leri)?|saat|da|de|ta|te|dan|den|tan|ten|itibaren|itibariyla|baslayip|baslayacak|baslar|olup|baslayarak|ile|ve|arasinda|ila|basvuru|bitis|son|tarihine|kadar|baslayacaktir)[\s(),.:/0-9'\-]*)+",gap) or re.fullmatch(r'\s*(?:-|/|ile|ve)\s*',gap):
+   if len(gap)<102 and re.fullmatch(r"[\s(),.:/0-9'\-]*(?:(?:tarih(?:inde|i|inden|leri)?|saat|da|de|ta|te|dan|den|tan|ten|itibaren|itibariyla|baslayip|baslayacak|baslar|olup|baslayarak|ile|ve|arasinda|ila|basvuru(?:lar(?:i)?)?|bitis|son|tarihine|kadar|baslayacaktir)[\s(),.:/0-9'\-]*)+",gap) or re.fullmatch(r'\s*(?:-|/|ile|ve)\s*',gap):
     if re.search(r'-|\b(?:ile|ve|ila|baslayip|baslayacak|baslayarak|itibaren|bitis|son|tarihinden)\b|\bden\b|\bdan\b',gap):
      add(date(x[0]),date(y[0]),time_after(gap),time_after(seg[y.end():]))
   if len(ds)>=2 and re.fullmatch(r'\s*\('+TIME+r'\)\s*(?:-|ile)\s*',gap):
@@ -74,6 +74,8 @@ def period(body):
  # Some official texts attach Turkish case suffixes directly to clock values.
  for m in re.finditer(LABEL+r"\s*[, :]*("+D+r")\s*(?:tarihinde\s*)?saat\s*("+TIME+r")\s*['’]?(?:dan|den|tan|ten)\s*[, ]*("+D+r")\s*(?:tarihinde\s*)?saat\s*("+TIME+r")\s*['’]?(?:a|e|ya|ye)?\s*kadar",s):
   add(date(m[1]),date(m[3]),m[2].replace('.',':').zfill(5),m[4].replace('.',':').zfill(5))
+ for m in re.finditer(LABEL+r"\s*[, :]*("+D+r")\s*(?:tarihinde\s*)?(?:saat\s*("+TIME+r")\s*['’]?(?:da|de|ta|te)?\s*)?baslayacak(?: olup| ve)?[, ]+(?:basvurular(?:i)?\s+)?("+D+r")\s*(?:tarihi(?:nde)?\s*)?(?:saat\s*("+TIME+r")\s*['’]?(?:da|de|ta|te)?\s*)?sona erecektir",s):
+  add(date(m[1]),date(m[3]),(m[2] or '').replace('.',':').zfill(5) if m[2] else '',(m[4] or '').replace('.',':').zfill(5) if m[4] else '')
  for pat,is_end in [(START,False),(END,True)]:
   for m in re.finditer(pat+r'(?: ve saati)?\s*[:\- ]*('+D+r')',s):
    v=date(m[1]);c=time_after(s[m.end():])
