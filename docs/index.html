@@ -54,7 +54,8 @@ function draw(){
  $('stamp').textContent=D?'v'+D.version+' · '+D.updated:'Tarama verisi yüklenemedi';
  $('count').textContent=!D?'Güncel tarama verisi yok':(chosen==='all'?'Üç il':chosen)+' · '+totals(rows);
  $('list').innerHTML=rows.length?cities.filter(c=>chosen==='all'||c===chosen).map(c=>{const rs=rows.filter(r=>low(r.city)===low(c));return rs.length?'<h2>'+esc(c)+'</h2>'+rs.map(r=>card(r,stale)).join(''):''}).join(''):stale?'<div class="empty">Güncel tarama verisi henüz doğrulanamadı.</div>':'<div class="empty"><b>'+esc(chosen==='all'?'Üç ilde':chosen+' ilinde')+' doğrulanmış açık PDR veya 4001 ilanı bulunamadı.</b><p>Tarama kapsamındaki eksikler nedeniyle daha sonra yeni ilanlar görünebilir.</p></div>';
- $('coverage').textContent=D?(D.readable||0)+' / '+(D.inspected||0)+' belge okundu. '+Object.keys(D.sources||{}).length+' kaynak kontrol edildi.':'Tarama verisi yok.';
+ const rss=D?.sources?.['Kariyer Kapısı'];
+ $('coverage').textContent=D?(D.readable||0)+' / '+(D.inspected||0)+' belge okundu. '+Object.keys(D.sources||{}).length+' kaynak kontrol edildi.'+(rss?' Kariyer Kapısı: '+(rss.verified||0)+' / '+(rss.count||0)+' doğrulandı'+(rss.gazetteVerified?' ('+rss.gazetteVerified+' Resmî Gazete üzerinden)':'')+'.':''):'Tarama verisi yok.';
  const fail=D?Object.values(D.sources||{}).filter(v=>v.error||v.miss).length:0;
  $('warning').textContent=(D?.scopeNote?D.scopeNote+' ':'')+(fail?fail+' kaynakta erişim veya okuma eksikliği bildirildi.':'')+(stale?' Güncel veri bekleniyor.':'');
 }
