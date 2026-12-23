@@ -135,6 +135,14 @@
     "e4593a8e-7d37-47f6-b284-f40018c9b3b9": [
       "Sağlık Bakanlığı",
       "https://yhgm.saglik.gov.tr/TR-129336/tasra-teskilati-hizmet-birimlerinde-istihdam-edilmek-uzere-8939-surekli-isci-alim-ilani.html"
+    ],
+    "bb122087-4ebe-45f8-81b7-81511740466f": [
+      "Kıyı Emniyeti Genel Müdürlüğü",
+      "https://kiyiemniyeti.gov.tr/AnnouncementDetail/10777/PERSONEL-ALIM-ILANI"
+    ],
+    "1db8aa27-5562-4aba-9392-d02382e84c8f": [
+      "Türkiye Cumhuriyeti Devlet Demiryolları",
+      "https://www.tcdd.gov.tr/duyurular/tc-devlet-demiryollari-isletmesi-genel-mudurlugu-mufettis-yardimciligi-giris-sinavi-duyurusu/"
     ]
   },
   "aliases": {
@@ -235,7 +243,9 @@
       "https://teftis.saglik.gov.tr/"
     ],
     "Tarım ve Orman Bakanlığı": [
-      "https://www.tarimorman.gov.tr/Duyurular"
+      "https://www.tarimorman.gov.tr/Duyurular",
+      "https://www.tarimorman.gov.tr/DKMP/Sayfalar/Detay.aspx?Liste=Duyuru",
+      "https://www.tarimorman.gov.tr/Sayfalar/Detay.aspx?Liste=Duyuru"
     ],
     "Ankara Kalkınma Ajansı": [
       "https://www.ankaraka.org.tr/haberler"
@@ -245,6 +255,9 @@
     ],
     "Trabzon Üniversitesi": [
       "https://trabzon.edu.tr/Duyuru"
+    ],
+    "Kıyı Emniyeti Genel Müdürlüğü": [
+      "https://www.kiyiemniyeti.gov.tr/duyurular"
     ]
   },
   "institutions": {
@@ -262,5 +275,14 @@
     "Trabzon Üniversitesi": "https://personel.trabzon.edu.tr/Duyuru",
     "Kıyı Emniyeti Genel Müdürlüğü": "https://www.kiyiemniyeti.gov.tr/",
     "Balıkesir Üniversitesi": "https://personel.balikesir.edu.tr/duyurular"
+  },
+  "copies": {
+    "7022fcd3-a485-44ee-ab68-bb56896925a1": [
+      "https://www.ankaraka.org.tr/sites/default/files/article-documents/ankara-kalkinma-ajansi-personel-alim-ilani-2026.pdf"
+    ],
+    "0c36199b-a675-4ed5-b418-7df9decea6fa": [
+      "https://www.tarimorman.gov.tr/Sayfalar/Detay.aspx?Liste=Duyuru&OgeId=2755",
+      "https://www.tarimorman.gov.tr/PERGEM/Duyuru/651/Tarim-Ve-Orman-Uzman-Yardimciligi-Yarisma-Sinavi-Ilani"
+    ]
   }
 }
