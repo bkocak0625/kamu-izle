@@ -23,6 +23,7 @@ header{padding-top:24px}b.logo{background:#fff;padding:8px 14px;border-radius:14
 <button type="button" data-city="Eskişehir" aria-pressed="false">Eskişehir <small></small></button>
 </nav>
 <p id="count" role="status" aria-live="polite"></p>
+<p id="sourceWarning" class="muted"></p>
 <div id="list"></div>
 <details id="health"><summary>Tarama durumu</summary><p id="coverage"></p><p id="warning" class="muted"></p><p class="muted">Kurum erişim sorunları ve okunamayan ekler nedeniyle bazı ilanlar eksik kalabilir. Görev yeri doğrulanamayan ilanlar listelenmez. Başvuru öncesi resmî ilanı ve tüm şartları inceleyin.</p></details>
 </main>
@@ -37,7 +38,6 @@ const clock=(d,c)=>Date.parse(d+'T'+c+(c.length===5?':00':'')+'+03:00');
 const D=window.DATA||null;let chosen='all';
 function valid(r,today,now){
  if(!cities.some(c=>low(c)===low(r.city))||!['PDR','İdari'].includes(r.kind)||!r.verifiedDates||!r.start||!r.end||r.start>today||r.end<today||r.start>r.end)return false;
- if(r.end===today&&!r.clock)return false;
  return clock(r.start,r.opening||'00:00')<=now&&(!r.clock||clock(r.end,r.clock)>now)
 }
 function link(url,label){return url&&/^https:\/\//i.test(url)?'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>':''}
@@ -47,7 +47,7 @@ function card(r,stale){
 }
 function draw(){
  const now=Date.now(),today=dateFmt.format(new Date(now)),stale=!D||!Number.isFinite(Date.parse(D.generated))||now-Date.parse(D.generated)>36*36e5;
- const all=D?[...(D.rows||[]),...(D.timed?.rows||[])].filter(r=>valid(r,today,now)):[];
+ const all=D?[...(D.rows||[]),...(D.timed?.rows||[]),...(D.pending||[])].filter(r=>valid(r,today,now)).map(r=>r.end===today&&!r.clock?{...r,recheckReason:r.recheckReason||'Son başvuru günü; kapanış saati belirtilmemiş',lastVerified:r.lastVerified||r.seen}:r):[];
  const totals=rs=>{const pending=rs.filter(r=>stale||r.recheckReason).length;return (rs.length-pending)+' açık'+(pending?' · '+pending+' kontrol bekliyor':'')};
  const rows=all.filter(r=>chosen==='all'||low(r.city)===low(chosen)).sort((a,b)=>(a.end+(a.clock||'23:59')).localeCompare(b.end+(b.clock||'23:59')));
  for(const b of document.querySelectorAll('#cityFilters button')){const c=b.dataset.city,rs=c==='all'?all:all.filter(r=>low(r.city)===low(c));b.classList.toggle('active',chosen===c);b.setAttribute('aria-pressed',String(chosen===c));b.querySelector('small').textContent=!D?'—':totals(rs)}
@@ -57,9 +57,11 @@ function draw(){
  const rss=D?.sources?.['Kariyer Kapısı'];
  $('coverage').textContent=D?(D.readable||0)+' / '+(D.inspected||0)+' belge okundu. '+Object.keys(D.sources||{}).length+' kaynak kontrol edildi.'+(rss?' Kariyer Kapısı: '+(rss.verified||0)+' / '+(rss.count||0)+' doğrulandı'+(rss.gazetteVerified?' ('+rss.gazetteVerified+' Resmî Gazete üzerinden)':'')+'.':''):'Tarama verisi yok.';
  const fail=D?Object.values(D.sources||{}).filter(v=>v.error||v.miss).length:0;
+ $('sourceWarning').textContent=stale?'Güncel tarama doğrulanamadı.':fail?fail+' kaynakta tarama eksikliği var; ilan listesi kesin olarak eksiksiz değildir.':'';
  $('warning').textContent=(D?.scopeNote?D.scopeNote+' ':'')+(fail?fail+' kaynakta erişim veya okuma eksikliği bildirildi.':'')+(stale?' Güncel veri bekleniyor.':'');
 }
 document.querySelectorAll('#cityFilters button').forEach(b=>b.addEventListener('click',()=>{chosen=b.dataset.city;draw()}));
 draw();setInterval(draw,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
 </script></html>
+

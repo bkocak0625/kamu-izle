@@ -46,3 +46,29 @@ class Memory(TestCase):
   items={}
   scan.add_previous_items(items,previous,sources,{'İŞKUR işçi':[revised]})
   self.assertEqual(items[scan.identity(URL)],(*revised,'İŞKUR işçi'))
+
+ def test_last_day_without_clock_retained_as_pending(self):
+  at=datetime.fromisoformat('2026-12-24T12:00:00+03:00')
+  row=dict(ROW,clock='',excerpt='PDR lisans mezunu olmak')
+  self.assertEqual(scan.active_window(row['start'],row['end'],'',False,at),'unknown')
+  self.assertTrue(scan.last_day_unknown(row['start'],row['end'],'',False,at))
+  self.assertFalse(scan.last_day_unknown(row['start'],row['end'],'',True,at))
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp)/'data.js'
+   with patch('scan.datetime') as dt:
+    dt.now.return_value=at
+    scan.publish({}, {}, {}, {}, {}, {}, set(), {row['id']: row}, {row['source']:'https://www.iskur.gov.tr/'},0,1,1,p)
+   data=json.loads(p.read_text()[12:])
+   self.assertEqual(data['rows'],[])
+   self.assertEqual(data['pending'][0]['id'],row['id'])
+   self.assertIn('kapanış saati',data['pending'][0]['recheckReason'])
+   self.assertEqual(len(scan.previous_rows(p,at)),1)
+   self.assertEqual(scan.previous_rows(p,datetime.fromisoformat('2026-12-25T00:00:00+03:00')),[])
+
+ def test_last_day_recheck_does_not_resurrect_cancelled_or_removed_file(self):
+  at=datetime.fromisoformat('2026-12-24T12:00:00+03:00')
+  row=dict(ROW,clock='')
+  for failure,excluded,expected in [('Zaman aşımı',set(),True),('HTTP 404',set(),False),('HTTP 410',set(),False),('Zaman aşımı',{URL},False)]:
+   rows={};scan.keep_unreadable([row],rows,{URL:failure},excluded,at)
+   self.assertEqual(bool(rows),expected)
+

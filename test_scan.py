@@ -169,6 +169,16 @@ class KariyerRecoveryTests(unittest.TestCase):
    self.assertEqual(scan.safe_inspect_rss((self.title,self.seed)),success);self.assertEqual(p.call_count,2)
   with patch('scan.safe_inspect',return_value=failure('HTTP 403')) as p:
    scan.safe_inspect_rss((self.title,self.seed));p.assert_called_once()
+ def test_failed_index_recovery_is_bounded_and_respects_denials(self):
+  pair=(self.name,self.sources[self.name]);item=(self.title,self.alt,'','','')
+  failed=(self.name,{'count':0,'error':'Zaman aşımı'},[])
+  with patch('scan.discover',return_value=(self.name,{'count':1,'error':''},[item])) as d:
+   _,status,rows=scan.retry_discovery(pair,failed)
+   self.assertEqual(rows,[item]);self.assertEqual(status['indexRecovered'],1);d.assert_called_once_with(pair)
+  for label in ('HTTP 403','HTTP 429','HTTP 404','Sertifika doğrulanamadı'):
+   with patch('scan.discover') as d:
+    first=(self.name,{'count':0,'error':label},[])
+    self.assertEqual(scan.retry_discovery(pair,first),first);d.assert_not_called()
  def test_nonempty_index_still_searches_for_missing_rss_title(self):
   other=('Başka bir personel alımı',self.seed,'','','')
   target=(self.title,self.alt,'','','')
@@ -241,3 +251,4 @@ class KariyerRecoveryTests(unittest.TestCase):
    body,miss,_=scan.read(parent)
    self.assertIn('Asil belge',body);self.assertEqual(miss,0)
   scan.read.cache_clear()
+

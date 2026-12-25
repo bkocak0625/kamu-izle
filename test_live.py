@@ -8,6 +8,8 @@ import scan
 class Live(TestCase):
  def test_dated_brackets(self):
   self.assertEqual(period("Başvuru Tarihleri: [15/12/2026] – [29/12/2026] Başvurular, başlangıç tarihinde saat 09:00 itibarıyla başlayıp bitiş tarihinde saat 13:00 'te sona erecektir."),('2026-12-15','2026-12-29','13:00',False,'09:00'))
+ def test_labelled_date_dash_clock(self):
+  self.assertEqual(period('Başvuru Başlangıç Tarihi: 24 Aralık 2026 – 09:00\nBaşvuru Bitiş Tarihi: 07 Ocak 2027 – 13:00'),('2026-12-24','2027-01-07','13:00',False,'09:00'))
  def test_enumerated_days(self):
   for value in ("21-22-23-24/12/2026","21-22-23-24 12/2026","21-22-23-24 Aralık 2026"):
    with self.subTest(value=value):
@@ -145,3 +147,4 @@ class Live(TestCase):
   r=classify_position('Çağrı Merkezi Görevlisi','Herhangi bir lisans programından mezun olmak; 2025 KPSS P3 en az 90',exam_year=None,generalized=True)
   self.assertEqual(r['kind'],'İdari')
   self.assertIsNone(classify_position('Psikolog','Psikoloji lisans mezunu olmak',exam_year=None,generalized=True))
+
