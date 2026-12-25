@@ -1,5 +1,9 @@
 {
   "seeds": {
+    "2f71ddf4-5d58-4620-8349-564d96047364": [
+      "Ankara Hacı Bayram Veli Üniversitesi",
+      "https://hacibayram.edu.tr/web/sozlesmeli-personel-4b-alim-ilani24122026"
+    ],
     "f175acc7-8a3a-4916-8ecf-d26c5189ebe1": [
       "Selçuk Üniversitesi",
       "https://selcuk.edu.tr/icerik/duyuru/85560/selcuk-universitesi-rektorlugu-sozlesmeli-4b-personel-alim-ilani?culture=tr-TR&ui-culture=tr-TR"
@@ -163,6 +167,12 @@
     ],
     "MSB Personel Temin": [
       "milli savunma bakanligi"
+    ],
+    "Çevre Bakanlığı Personel": [
+      "çevre şehircilik ve iklim değişikliği bakanlığı"
+    ],
+    "Orta Doğu Teknik Üniversitesi": [
+      "ODTÜ"
     ]
   },
   "attachments": {
@@ -261,6 +271,7 @@
     ]
   },
   "institutions": {
+    "Samsun Üniversitesi": "https://pdb.samsun.edu.tr/k/duyurular/",
     "Selçuk Üniversitesi": "https://selcuk.edu.tr/",
     "Sivas Bilim ve Teknoloji Üniversitesi": "https://personel.sivas.edu.tr/duyurular",
     "Munzur Üniversitesi": "https://www.munzur.edu.tr/duyurular",
@@ -342,3 +353,4 @@
     ]
   }
 }
+
