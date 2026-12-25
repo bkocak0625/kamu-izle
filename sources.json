@@ -30,6 +30,10 @@
   "Eskişehir Osmangazi Üniversitesi": "https://personel.ogu.edu.tr/duyuru",
   "Eskişehir Teknik Üniversitesi": "https://personel.eskisehir.edu.tr/tr/",
   "Ankara Sosyal Bilimler Üniversitesi": "https://pdb.asbu.edu.tr/tr/duyurular",
+  "Ankara Hacı Bayram Veli Üniversitesi": "https://hacibayram.edu.tr/personel/duyurular",
+  "Ankara Yıldırım Beyazıt Üniversitesi": "https://www.aybu.edu.tr/pdb/tr/duyurular",
+  "Ankara Müzik ve Güzel Sanatlar Üniversitesi": "https://www.mgu.edu.tr/personel-duyurular/",
+  "Orta Doğu Teknik Üniversitesi": "https://pdb.metu.edu.tr/tr/announcements",
   "Kepez Belediyesi": "https://www.kepez-bld.gov.tr/",
   "Muratpaşa Belediyesi": "https://www.muratpasa-bld.gov.tr/duyurular",
   "Konyaaltı Belediyesi": "https://www.konyaalti.bel.tr/duyurular",
@@ -106,3 +110,4 @@
   "Sağlık Teftiş": "https://teftis.saglik.gov.tr/",
   "Eskişehir BB RSS": "https://www.eskisehir.bel.tr/moduller/rss/rss_duyurular.php"
 }
+
