@@ -72,3 +72,43 @@ class Memory(TestCase):
    rows={};scan.keep_unreadable([row],rows,{URL:failure},excluded,at)
    self.assertEqual(bool(rows),expected)
 
+
+class CriticalCatalog(TestCase):
+ def test_rss_cache_is_discovery_only_and_expires(self):
+  url=scan.KARIYER_RSS
+  row=('Örnek kurum personel alımı','https://kariyerkapisi.gov.tr/IlanDetay?i=abcd','','','')
+  old={};st={'error':''}
+  self.assertEqual(scan.catalog_links('Kariyer Kapısı',url,st,[row],{},old,AT),[row])
+  for error,at,expected in [('Bağlantı kurulamadı',AT,[row]),('HTTP 403',AT,[]),('HTTP 410',AT,[]),('Zaman aşımı',datetime.fromisoformat('2026-12-30T12:00:00+03:00'),[])]:
+   st={'error':error};new={}
+   self.assertEqual(scan.catalog_links('Kariyer Kapısı',url,st,[],old,new,at),expected)
+   self.assertEqual(st['liveCount'],0)
+   self.assertEqual(st['cachedCount'],len(expected))
+   if new:self.assertEqual(new[url]['day'],'2026-12-22')
+
+ def test_gazette_cache_is_bound_to_exact_index(self):
+  url='https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261222-4.htm'
+  pdf=url[:-4]+'-1.pdf'
+  valid=('Kurum',pdf,'','','')
+  wrong=('Kurum',pdf.replace('20261222','20261221'),'','','')
+  st={'error':'Zaman aşımı'}
+  old={url:dict(day='2026-12-22',links=[valid,wrong])}
+  result=scan.catalog_links('Resmî Gazete 22.12',url,st,[],old,{},AT)
+  self.assertEqual(result,[valid])
+  self.assertEqual(st['cachedCount'],1)
+  self.assertEqual(scan.catalog_links('Resmî Gazete 22.12',url,{'error':''},[],old,{},AT),[])
+
+ def test_critical_coverage_and_priority(self):
+  url='https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261222-4.htm'
+  other=[(str(i),{'url':'https://x.gov.tr/','error':'Zaman aşımı'},[]) for i in range(10)]
+  rg=('Resmî Gazete 22.12',{'url':url,'error':'Bağlantı kurulamadı'},[])
+  self.assertEqual(scan.retry_index_order(other+[rg])[0],10)
+  self.assertEqual(len(scan.retry_index_order(other+[rg])),8)
+  coverage=scan.critical_coverage({'Kariyer Kapısı':{'indexError':'','error':'Bazı kurum kayıtları doğrulanamadı'},rg[0]:rg[1]})
+  self.assertTrue(coverage['rssLive'])
+  self.assertTrue(coverage['criticalIncomplete'])
+  self.assertEqual(coverage['gazetteAvailable'],0)
+
+ def test_curated_institutions_remain_when_rss_unavailable(self):
+  registry={'institutions':{'Kurum':'https://x.gov.tr/','Harici':'https://example.com/'}}
+  self.assertEqual(scan.register_rss_sources({},[],[],registry,fallback=True),{'Kurum':'https://x.gov.tr/'})

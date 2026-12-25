@@ -431,12 +431,13 @@ def deduplicate(rows,sources,aliases):
   if (not row.get('recheckReason'),bool(row.get('kariyer')),not row['source'].startswith('Resmî Gazete'))>(not old.get('recheckReason'),bool(old.get('kariyer')),not old['source'].startswith('Resmî Gazete')):
    out.pop(old['id']);out[row['id']]=row;keys[sig]=row['id']
  return list(out.values())
-def register_rss_sources(sources,feed,previous,registry):
+def register_rss_sources(sources,feed,previous,registry,fallback=False):
  # Only curated official domains, and only issuers in today's feed or still
  # active from the previous snapshot. No guessed domain or broad crawl.
  catalog={**sources,**{n:u for n,u in registry.get('institutions',{}).items() if n not in sources and ok(u)}}
  needed={issuer(t,catalog,registry.get('aliases',{})) for t,*_ in feed}
  needed.update(r['source'] for r in previous)
+ if fallback:needed.update(registry.get('institutions',{}))
  return {**sources,**{n:catalog[n] for n in sorted(needed) if n in catalog and n not in sources}}
 
 def rss_plan(feed,sources,found,registry):
@@ -698,7 +699,7 @@ def discover_rss_indexes(pair,indexes,expected=None):
  titles=(expected or {}).get(name,[])
  def covered():
   return all(any(title_match(t,x[0],name) for x in found) for t in titles)
-  if found and not st['error'] and covered():return name,st,found
+ if found and not st['error'] and covered():return name,st,found
  diagnostics=[]
  for v in indexes.get(name,[])[:3]:
   if not ok(v) or v==pair[1] or source_domain(v)!=source_domain(pair[1]):continue
@@ -758,6 +759,61 @@ def recover_rss_documents(results,items,extra,skip=(),limit=12):
    if result[1]:recovered.add(u)
  return retried,recovered
 
+def critical_catalog(path):
+ if not path.exists():return {}
+ raw=path.read_text()
+ if not raw.startswith('window.DATA='):raise ValueError('İlan hafızası okunamadı')
+ data=json.loads(raw[12:])
+ catalog=data.get('criticalCatalog',{})
+ return catalog if isinstance(catalog,dict) else {}
+
+def critical_index(name,url):
+ return name=='Kariyer Kapısı' and url==KARIYER_RSS or name.startswith('Resmî Gazete ') and bool(re.fullmatch(r'https://www[.]resmigazete[.]gov[.]tr/ilanlar/eskiilanlar/20\d{2}/\d{2}/20\d{6}-4[.]htm',url))
+
+def catalog_links(name,url,st,live,old,new,at):
+ # Cache only official index discoveries, not document contents or open status.
+ if not critical_index(name,url):return live
+ st['liveCount']=len(live)
+ st['cachedCount']=0
+ if not st['error']:
+  new[url]=dict(day=at.date().isoformat(),links=live)
+  return live
+ prior=old.get(url,{})
+ if not isinstance(prior,dict):return live
+ try:age=(at.date()-Day.fromisoformat(prior['day'])).days
+ except (KeyError,TypeError,ValueError):return live
+ if not 0<=age<=(7 if name=='Kariyer Kapısı' else 21):return live
+ entries=prior.get('links',[])
+ if not isinstance(entries,list):return live
+ cached=[]
+ for row in entries:
+  if not isinstance(row,(list,tuple)) or len(row)!=5 or not all(isinstance(v,str) for v in row):continue
+  title,v,*_=row
+  if title and (bool(portal_links(v)) and ok(v) if name=='Kariyer Kapısı' else gazette_url(v) and urlparse(v).path.startswith(urlparse(url).path[:-4]+'-')):
+   cached.append(tuple(row))
+ new[url]=dict(day=prior['day'],links=cached)
+ # Never use cached entries to work around a denial or an explicit missing page.
+ if not transient_error(st['error']):return live
+ present={r[1] for r in live}
+ recovered=[r for r in cached if r[1] not in present]
+ st['cachedCount']=len(recovered)
+ if recovered:st['catalogDay']=prior['day']
+ return list(live)+recovered
+
+def retry_index_order(discoveries):
+ candidates=[i for i,(n,st,links_) in enumerate(discoveries) if not n.startswith('İŞKUR') and not links_ and transient_error(st['error'])]
+ gazette=[i for i in candidates if critical_index(discoveries[i][0],discoveries[i][1]['url'])]
+ # Reserve two slots for the newest Gazette issues without starving other sources.
+ return (gazette[:2]+[i for i in candidates if i not in gazette[:2]])[:8]
+
+def critical_coverage(status):
+ rss=status.get('Kariyer Kapısı',{})
+ # An RSS document verification error does not imply the index itself failed.
+ rss_live=not rss.get('indexError',rss.get('error',''))
+ gazette=[st for n,st in status.items() if n.startswith('Resmî Gazete ') and critical_index(n,st.get('url',''))]
+ gazette_live=sum(not st['error'] for st in gazette)
+ return dict(rssLive=rss_live,gazetteAvailable=gazette_live,gazetteTotal=len(gazette),criticalIncomplete=not rss_live or gazette_live<len(gazette))
+
 def previous_rows(path,at):
  # The published snapshot is committed to main by Actions; it survives runners.
  if not path.exists():return []
@@ -804,6 +860,7 @@ def main():
  registry=json.loads(Path('rss_routes.json').read_text())
  path=Path('docs/data.js')
  previous=previous_rows(path,now)
+ old_catalog=critical_catalog(path);catalog={};cached_gazette=set()
  # Keep the full recent window each day; also revisit still-valid known URLs.
  for i in range(21):
   day=now-timedelta(days=i)
@@ -813,21 +870,26 @@ def main():
    sources[r['source']]=r['url']
  rss_pair=('Kariyer Kapısı',KARIYER_RSS)
  rss_name,rss_status,rss_found=retry_discovery(rss_pair,discover(rss_pair))
- sources=register_rss_sources(sources,rss_found,previous,registry)
+ rss_status['indexError']=rss_status['error']
+ rss_search=catalog_links(rss_name,KARIYER_RSS,rss_status,rss_found,old_catalog,catalog,now)
+ sources=register_rss_sources(sources,rss_search,previous,registry,fallback=bool(rss_status['indexError']))
  status={rss_name:rss_status};items={};found={rss_name:rss_found};changes={};read_count=0;iskur_fresh=set();iskur_stale=set()
  print(rss_name,rss_status,flush=True)
- expected=rss_index_targets(rss_found,sources,registry)
+ expected=rss_index_targets(rss_search,sources,registry)
  with ThreadPoolExecutor(10) as pool:
   discoveries=list(pool.map(lambda p:discover_rss_indexes(p,registry.get('indexes',{}),expected),((n,u) for n,u in sources.items() if n!=rss_name)))
  # At most eight failed source indexes receive a second, bounded attempt.
  # Do not retry an access denial, invalid TLS certificate or a missing page.
- retry_indexes=[i for i,(n,st,links_) in enumerate(discoveries) if not n.startswith('İŞKUR') and not links_ and transient_error(st['error'])][:8]
+ retry_indexes=retry_index_order(discoveries)
  with ThreadPoolExecutor(3) as pool:
   for i,result in zip(retry_indexes,pool.map(lambda i:retry_discovery((discoveries[i][0],sources[discoveries[i][0]]),discoveries[i]),retry_indexes)):
    discoveries[i]=result
  for name,st,links_ in discoveries:
    if st['error']=='İlgili ilan bağlantısı yok veya liste yapısı doğrulanamadı':st['error']='Duyuru listesi doğrulanamadı'
    iskur_fresh.update(st.pop('_fresh',[]));iskur_stale.update(st.pop('_stale',[]))
+   live_urls={r[1] for r in links_}
+   links_=catalog_links(name,sources[name],st,links_,old_catalog,catalog,now)
+   cached_gazette.update(r[1] for r in links_ if r[1] not in live_urls)
    status[name]=st;found[name]=links_;print(name,st,flush=True)
    if name=='Kariyer Kapısı':continue
    for title,url,city,start,end in links_:
@@ -835,9 +897,17 @@ def main():
      changes.setdefault(name,[]).append(title);continue
     if ok(url) and not re.search(r'ogretim uyesi|ogretim elemani|arastirma gorevlisi|yedek (?:aday|yerlestirme)|sonuclari hakkinda',norm(title)) and not regulation_url(url) and not re.search(NONJOB,norm(title)) and not re.search(r'merkezi yerlestirme|kpss[- ]?20\d\d/\d|tercih kilavuzu',norm(title)) and (not end or end>=today):
      items.setdefault(identity(url),(title,url,city,start,end,name))
- plans,extra=rss_plan(found.get('Kariyer Kapısı',[]),sources,found,registry)
+ plans,extra=rss_plan(rss_search,sources,found,registry)
+ live_rss={r[1] for r in rss_found}
+ cached_rss_urls={v for u,(_,urls,_) in plans.items() if u not in live_rss for v in urls}- {v for u,(_,urls,_) in plans.items() if u in live_rss for v in urls}
+ cached_rss_urls.difference_update(r[1] for n,entries in found.items() if n!=rss_name for r in entries)
  for v,item in extra.items():items[identity(v)]=item
+ before_gazette=set(items)
  add_gazette_items(items,plans,registry,status,sources)
+ for u in plans:
+  route=registry.get('gazette',{}).get(parse_qs(urlparse(u).query).get('i',[''])[0])
+  if u not in live_rss and route and identity(route[1]) not in before_gazette and identity(route[1]) in items:
+   cached_gazette.add(route[1])
  withdrawn,previous_pending=iskur_previous_state(previous,status,iskur_fresh)
  # A missing listing is an important warning but not evidence of cancellation.
  # Re-read the original official PDF; never count an absent listing as open.
@@ -897,6 +967,12 @@ def main():
    st['openRoles']=st.get('openRoles',0)+len(newrows)
    metadata[item[1]]=(item[-1],meta)
    for row in newrows:
+    if row['url'] in cached_rss_urls:
+     row['recheckReason']='Kariyer Kapısı güncel dizini doğrulanamadı; kayıt önceki dizinden bulundu'
+     row['lastVerified']=row['seen']
+    if row['url'] in cached_gazette:
+     row['recheckReason']='Resmî Gazete dizini yeniden doğrulanamadı; kayıt önceki dizinden bulundu'
+     row['lastVerified']=row['seen']
     if row['url'] in iskur_stale and row['url'] not in iskur_fresh:
      row['recheckReason']='İlan PDF’si okundu; güncel İŞKUR il listesinde bulunamadı' if row['url'] in withdrawn else 'İlan PDF’si okundu; İŞKUR il listesi yeniden doğrulanamadı'
      row['lastVerified']=row['seen']
@@ -918,7 +994,7 @@ def main():
  for rss,(name,urls,method) in plans.items():
   conflict=cross_source_conflict(rss,name,urls,registry,metadata,excluded)
   # Explicit matching institution corrections also apply to its gazette copy.
-  if name and any(correction_related(next((t for t,u,*_ in rss_found if u==rss),''),c,name) for c in changes.get(name,[])):
+  if name and any(correction_related(next((t for t,u,*_ in rss_search if u==rss),''),c,name) for c in changes.get(name,[])):
    route=registry.get('gazette',{}).get(parse_qs(urlparse(rss).query).get('i',[''])[0])
    if route and route[0]==name:conflict.add(route[1])
   newly=conflict-excluded
@@ -928,7 +1004,7 @@ def main():
  for row in rows.values():
   if row['url'] in withdrawn and row.get('recheckReason') and 'güncel İŞKUR' not in row['recheckReason']:
    row['recheckReason']='Güncel İŞKUR il listesinde bulunamadı; '+row['recheckReason']
- publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,len(items),read_count,path)
+ publish(status,{u:p for u,p in plans.items() if u in live_rss},found,registry,metadata,failures,excluded,rows,sources,blocked,len(items),read_count,path,catalog)
 
 def detail_match(title,meta,name):
  if meta.get('notjob') or not meta.get('dates'):return False
@@ -984,7 +1060,7 @@ def resolve_rss(name,rss,title,urls,method,sources,metadata,excluded,copies=()):
  if method=='title' and len(urls)==1:return urls
  return alternatives
 
-def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,inspected,read_count,path):
+def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,inspected,read_count,path,catalog=None):
  at=datetime.now(ZoneInfo('Europe/Istanbul'))
  def eligible(r):
   return opened(r) or later_today(r['start'],r['end'],r.get('clock',''),r.get('conflict',False),at,r.get('opening',''))
@@ -1056,7 +1132,7 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,iskurTransport=4,rssTransport=3,coverageRevision=1,scope=list(TARGET_CITIES),timed=timed,pending=sorted(pending,key=order),updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=4,rssTransport=3,coverageRevision=2,coverage=critical_coverage(status),criticalCatalog=catalog or {},scope=list(TARGET_CITIES),timed=timed,pending=sorted(pending,key=order),updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  tmp=path.with_suffix('.tmp')
  tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))

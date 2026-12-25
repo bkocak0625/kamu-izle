@@ -8,3 +8,7 @@ Tarayıcı: `docs/index.html`. Veri: `docs/data.js`. Test: `python -m unittest`.
 
 Son başvuru tarihi bugün olan ancak kapanış saati belirtilmeyen uygun adaylar kontrol bekliyor olarak gösterilir ve açık ilan sayısına dahil edilmez. İŞKUR il dizininden kaybolan, son tarihi geçmemiş kayıtlar doğrudan yeniden okunur; güncel dizinde doğrulanamadıkları sürece açık olarak sayılmaz. Açıkça iptal edilen veya son tarihi geçen ilanlar kaldırılır. Geçici ağ hataları için sınırlı ikinci geçiş uygulanır; erişim reddi ve sertifika hataları tekrar yoluyla aşılmaz.
 
+
+### Kritik kaynak kesintileri
+
+Kariyer Kapısı RSS ve 21 günlük Resmî Gazete dizinlerinin canlı erişim durumu ayrı izlenir. Geçici kesintide son başarılı dizin bağlantıları (RSS 7 gün, Gazete 21 gün) yalnızca yeniden araştırma için kullanılır; eski RSS kayıtları canlı doğrulama sayısına katılmaz. Güncel listeden desteklenmeyen eski bağlantılar kontrol bekler. RSS kesintisinde küratörlü resmî kurum kaynakları doğrudan taranır; yeni ilanların bulunamaması halinde site kısmi tarama uyarısı gösterir. Erişim engeli veya kaldırılmış sayfa etrafından dolaşılmaz.
