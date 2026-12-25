@@ -11,6 +11,9 @@ DAYS=r'\b(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?: gunu)?\b'
 STOP=r'\b(?:yazili sinav|sozlu sinav|mulakat|kura cekim|sonuc aciklama|basvuru sonuc|sinav (?:yeri|tarihi)|ilan tarihi|evrak teslim|belge teslim|gorusme tarihi|mukerrer)\b'
 def time_after(s):
  s=s.lstrip(', ')
+ # Explicit dates followed by a dash and an HH:MM clock, as on official
+ # university announcements. A date range after the dash is not a clock.
+ if re.match(r'^-\s*(?:[01]?\d|2[0-3]):[0-5]\d(?![\d.])',s):s=s[1:].lstrip()
  s=re.sub(r'^\s*tarihleri arasinda\s*(?:son gun\s*)?(?=saat)', '',s)
  full=re.match(r'^\s*saat\s*:?\s*((?:[01]?\d|2[0-3])[:.]\d{2}[:.]\d{2})',s)
  if full:return full[1].replace('.',':').zfill(8)
@@ -104,3 +107,4 @@ def period(body):
  return a,b,next(iter(closing),''),conflict,next(iter(opening),'')
 def dates(body):
  return period(body)[:4]
+
