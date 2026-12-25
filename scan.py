@@ -372,9 +372,9 @@ def links(name,u,errors):
   nav=[]
   for l in a.xpath('//a[@href]'):
    label=norm(txt(l));v=urljoin(u,l.get('href'))
-   if re.fullmatch(r'(?:tum |guncel )?(?:duyurular|ilanlar|personel alim ilanlari|personel daire baskanligi|insan kaynaklari(?: ve egitim dairesi)?|kariyer|is ilanlari)',label) and ok(v) and domain(urlparse(v).hostname)==domain(local_host) and not regulation_url(v) and urldefrag(v)[0]!=urldefrag(u)[0] and v not in nav:
+   if re.fullmatch(r'(?:tum |guncel )?(?:duyurular(?:i)?|duyuru|ilanlar(?:i)?|ilan|personel alim(?:i| ilanlari)|personel daire baskanligi|insan kaynaklari(?: ve egitim dairesi)?|kariyer|is ilanlari)(?: gor| goruntule| listele| icin tiklayiniz)?',label) and ok(v) and domain(urlparse(v).hostname)==domain(local_host) and not regulation_url(v) and urldefrag(v)[0]!=urldefrag(u)[0] and v not in nav:
     nav.append(v)
-  if not candidates:
+  if not candidates or not recognized or urlparse(u).path.rstrip('/').lower() in ('','/home','/default.aspx'):
    for v in nav[:3]:
     try:
      sub=doc(get(v));candidates.extend(generic_links(sub,v));recognized=recognized or visible_announcement_list(sub,v)
@@ -537,6 +537,11 @@ def later_today(a,b,clock,conflict,at,opening):
  start=datetime.fromisoformat(a+'T'+opening).replace(tzinfo=at.tzinfo)
  return start>at and active_window(a,b,clock,conflict,start,opening)=='active'
 
+def last_day_unknown(a,b,clock,conflict,at):
+ # The date is known, but on the final day the closing hour is not.
+ # Preserve the candidate for manual confirmation; never count it as open.
+ return bool(not conflict and a and b and not clock and a<=b==at.date().isoformat())
+
 def identity(u):return hashlib.sha256(urldefrag(u)[0].encode()).hexdigest()[:18]
 PROVINCES=json.loads(Path('provinces.json').read_text())
 TARGET_CITIES=('Ankara','Antalya','Eskişehir')
@@ -628,7 +633,7 @@ def inspect(item):
   if today!=at.date().isoformat():at=datetime.fromisoformat(today+'T'+at.strftime('%H:%M')).replace(tzinfo=at.tzinfo)
   opening=meta["opening"] or start_clock(body,a)
   window=active_window(a,b,clock,conflict,at,opening)
-  if window!='active' and not later_today(a,b,clock,conflict,at,opening):
+  if window!='active' and not later_today(a,b,clock,conflict,at,opening) and not last_day_unknown(a,b,clock,conflict,at):
    meta['unverified_candidates']+=int(window=='unknown');continue
   if miss:result['checks'].append('Bazı ilan ekleri okunamadı')
   # Common conditions may apply to all rows; never assume they are fulfilled.
@@ -671,7 +676,8 @@ def discover(pair):
   rows,fresh,stale,states,issues=iskur_index.collect(u,get,norm,date,today,reason)
   return name,dict(url=u,count=len(fresh),error='; '.join(issues),miss=0,cityIndex=states,catalogRecovered=len(stale),_fresh=list(fresh),_stale=list(stale)),rows
  try:
-  found=list(links(name,u,errors))
+  # Preserve already observed announcements if a later page fails.
+  found.extend(links(name,u,errors))
   err='; '.join(errors[:3])+(' (+'+str(len(errors)-3)+')' if len(errors)>3 else '') if errors else ''
   if not found and not err and name in ('SBB','Kariyer Kapısı'):err='Liste boş veya bağlantılar doğrulanamadı'
  except Exception as e:err=reason(e)
@@ -692,7 +698,7 @@ def discover_rss_indexes(pair,indexes,expected=None):
  titles=(expected or {}).get(name,[])
  def covered():
   return all(any(title_match(t,x[0],name) for x in found) for t in titles)
- if found and not st['error'] and covered():return name,st,found
+  if found and not st['error'] and covered():return name,st,found
  diagnostics=[]
  for v in indexes.get(name,[])[:3]:
   if not ok(v) or v==pair[1] or source_domain(v)!=source_domain(pair[1]):continue
@@ -710,7 +716,21 @@ def discover_rss_indexes(pair,indexes,expected=None):
 
 def rss_transient(result):
  error=result[3].get('error','')
- return not result[1] and (error in ('Zaman aşımı','Bağlantı kurulamadı','Kaynak yanıt vermedi') or bool(re.fullmatch(r'HTTP 50[234](?: \(tekrar denendi\))?',error)))
+ return not result[1] and transient_error(error)
+
+def transient_error(error):
+ return error in ('Zaman aşımı','Bağlantı kurulamadı','Kaynak yanıt vermedi') or bool(re.fullmatch(r'HTTP 50[0234](?: \(tekrar denendi\))?',error))
+
+def retry_discovery(pair,first):
+ name,st,found=first
+ if name.startswith('İŞKUR') or found or not transient_error(st['error']):return first
+ local_state.rss_timeout=(15,40)
+ try:_,new,items=discover(pair)
+ finally:del local_state.rss_timeout
+ st['indexRetried']=1
+ if items or not new['error']:
+  st.update(new);st['indexRecovered']=int(not new['error']);return name,st,items
+ return name,st,found
 
 def rss_retry(item):
  # Retry only an ordinary public request, with a larger bounded timeout.
@@ -724,13 +744,13 @@ def safe_inspect_rss(item):
  time.sleep(1)
  return rss_retry(item)
 
-def recover_rss_documents(results,items,extra):
+def recover_rss_documents(results,items,extra,skip=(),limit=12):
  selected=[];seen_domains=set()
  for item in items:
   u=item[1];domain=source_domain(u)
-  if u in extra and domain not in seen_domains and rss_transient(results[u]):
+  if u in extra and u not in skip and domain not in seen_domains and rss_transient(results[u]):
    selected.append(item);seen_domains.add(domain)
-  if len(selected)>=12:break
+  if len(selected)>=limit:break
  retried=set();recovered=set()
  with ThreadPoolExecutor(3) as pool:
   for item,result in zip(selected,pool.map(rss_retry,selected)):
@@ -745,11 +765,12 @@ def previous_rows(path,at):
  if not raw.startswith('window.DATA='):raise ValueError('İlan hafızası okunamadı')
  data=json.loads(raw[12:])
  if data.get('version')!=9:return []
- rows=data.get('rows',[])+data.get('timed',{}).get('rows',[])
+ rows=data.get('rows',[])+data.get('timed',{}).get('rows',[])+data.get('pending',[])
  return [r for r in rows if r.get('verifiedDates') is True and r.get('city') in TARGET_CITIES
          and r.get('kind') in ('PDR','İdari') and ok(r.get('url',''))
          and (active_window(r.get('start'),r.get('end'),r.get('clock'),False,at,r.get('opening',''))=='active'
-              or later_today(r.get('start'),r.get('end'),r.get('clock'),False,at,r.get('opening','')))]
+          or later_today(r.get('start'),r.get('end'),r.get('clock'),False,at,r.get('opening',''))
+          or last_day_unknown(r.get('start'),r.get('end'),r.get('clock'),False,at))]
 def add_previous_items(items,previous,sources,found):
  for r in previous:
   name=r['source'];url=r['url']
@@ -762,8 +783,8 @@ def add_previous_items(items,previous,sources,found):
 def keep_unreadable(previous,rows,failures,excluded,at):
  for r in previous:
   url=r['url']
-  if url in excluded or url not in failures or failures[url]=='HTTP 410' or r['id'] in rows:continue
-  if active_window(r['start'],r['end'],r.get('clock'),False,at,r.get('opening',''))!='active' and not later_today(r['start'],r['end'],r.get('clock'),False,at,r.get('opening','')):continue
+  if url in excluded or url not in failures or failures[url] in ('HTTP 404','HTTP 410') or r['id'] in rows:continue
+  if active_window(r['start'],r['end'],r.get('clock'),False,at,r.get('opening',''))!='active' and not later_today(r['start'],r['end'],r.get('clock'),False,at,r.get('opening','')) and not last_day_unknown(r['start'],r['end'],r.get('clock'),False,at):continue
   # Never present an old verification as a new one; a fresh successful read replaces it.
   rows[r['id']]=dict(r,recheckReason=failures[url],lastVerified=r.get('lastVerified') or r['seen'])
 def iskur_previous_state(previous,status,fresh):
@@ -790,13 +811,21 @@ def main():
  for r in previous:
   if r['source'].startswith('Resmî Gazete ') and r['source'] not in sources and source_domain(r['url'])=='resmigazete.gov.tr':
    sources[r['source']]=r['url']
- rss_name,rss_status,rss_found=discover(('Kariyer Kapısı',KARIYER_RSS))
+ rss_pair=('Kariyer Kapısı',KARIYER_RSS)
+ rss_name,rss_status,rss_found=retry_discovery(rss_pair,discover(rss_pair))
  sources=register_rss_sources(sources,rss_found,previous,registry)
  status={rss_name:rss_status};items={};found={rss_name:rss_found};changes={};read_count=0;iskur_fresh=set();iskur_stale=set()
  print(rss_name,rss_status,flush=True)
  expected=rss_index_targets(rss_found,sources,registry)
  with ThreadPoolExecutor(10) as pool:
-  for name,st,links_ in pool.map(lambda p:discover_rss_indexes(p,registry.get('indexes',{}),expected),((n,u) for n,u in sources.items() if n!=rss_name)):
+  discoveries=list(pool.map(lambda p:discover_rss_indexes(p,registry.get('indexes',{}),expected),((n,u) for n,u in sources.items() if n!=rss_name)))
+ # At most eight failed source indexes receive a second, bounded attempt.
+ # Do not retry an access denial, invalid TLS certificate or a missing page.
+ retry_indexes=[i for i,(n,st,links_) in enumerate(discoveries) if not n.startswith('İŞKUR') and not links_ and transient_error(st['error'])][:8]
+ with ThreadPoolExecutor(3) as pool:
+  for i,result in zip(retry_indexes,pool.map(lambda i:retry_discovery((discoveries[i][0],sources[discoveries[i][0]]),discoveries[i]),retry_indexes)):
+   discoveries[i]=result
+ for name,st,links_ in discoveries:
    if st['error']=='İlgili ilan bağlantısı yok veya liste yapısı doğrulanamadı':st['error']='Duyuru listesi doğrulanamadı'
    iskur_fresh.update(st.pop('_fresh',[]));iskur_stale.update(st.pop('_stale',[]))
    status[name]=st;found[name]=links_;print(name,st,flush=True)
@@ -810,14 +839,16 @@ def main():
  for v,item in extra.items():items[identity(v)]=item
  add_gazette_items(items,plans,registry,status,sources)
  withdrawn,previous_pending=iskur_previous_state(previous,status,iskur_fresh)
- iskur_stale.update(previous_pending)
- add_previous_items(items,[r for r in previous if r['url'] not in withdrawn],sources,found)
+ # A missing listing is an important warning but not evidence of cancellation.
+ # Re-read the original official PDF; never count an absent listing as open.
+ iskur_stale.update(previous_pending|withdrawn)
+ add_previous_items(items,previous,sources,found)
  # Put institution pages first. One host must not occupy all worker slots.
  known={r['url'] for r in previous}
  items=dict(sorted(items.items(),key=lambda x:(0 if x[1][1] in known else 1 if x[1][1] in extra else 2 if not x[1][-1].startswith('Resmî Gazete') else 3)))
 
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
- rows={};metadata={};blocked=0;failures={};excluded=set(withdrawn)
+ rows={};metadata={};blocked=0;failures={};excluded=set()
  # Separate slow İŞKUR transfers from all other document workers.
  with ThreadPoolExecutor(7) as pool, ThreadPoolExecutor(1) as iskur_pool:
   iskur_items=[item for item in items.values() if source_domain(item[1])=='iskur.gov.tr']
@@ -827,6 +858,8 @@ def main():
   results={u:f.result() for u,f in pending.items()}
   results.update(iskur_results)
   rss_retried,rss_recovered=recover_rss_documents(results,items.values(),extra)
+  other_urls={item[1] for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
+  other_retried,other_recovered=recover_rss_documents(results,items.values(),other_urls,rss_retried,12)
   for item in items.values():
    url=item[1]
    newrows,readable,miss,meta=results[url]
@@ -835,6 +868,8 @@ def main():
    if url in recovered:st['recovered']=st.get('recovered',0)+1
    if url in rss_retried:st['rssRetried']=st.get('rssRetried',0)+1
    if url in rss_recovered:st['rssRecovered']=st.get('rssRecovered',0)+1
+   if url in other_retried:st['documentRetried']=st.get('documentRetried',0)+1
+   if url in other_recovered:st['documentRecovered']=st.get('documentRecovered',0)+1
    st['inspected']=st.get('inspected',0)+1
    st['read']=st.get('read',0)+int(readable)
    st['attachmentsOrTables']=st.get('attachmentsOrTables',0)+miss
@@ -863,7 +898,7 @@ def main():
    metadata[item[1]]=(item[-1],meta)
    for row in newrows:
     if row['url'] in iskur_stale and row['url'] not in iskur_fresh:
-     row['recheckReason']='İlan PDF’si okundu; İŞKUR il listesi yeniden doğrulanamadı'
+     row['recheckReason']='İlan PDF’si okundu; güncel İŞKUR il listesinde bulunamadı' if row['url'] in withdrawn else 'İlan PDF’si okundu; İŞKUR il listesi yeniden doğrulanamadı'
      row['lastVerified']=row['seen']
     rows[row['id']]=row
  # Separately read copies must never bypass a correction, a conflicting portal
@@ -890,6 +925,9 @@ def main():
   excluded.update(conflict);blocked+=len(newly)
   if newly and name in status:status[name]['miss']+=len(newly)
  keep_unreadable(previous,rows,failures,excluded,now)
+ for row in rows.values():
+  if row['url'] in withdrawn and row.get('recheckReason') and 'güncel İŞKUR' not in row['recheckReason']:
+   row['recheckReason']='Güncel İŞKUR il listesinde bulunamadı; '+row['recheckReason']
  publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,blocked,len(items),read_count,path)
 
 def detail_match(title,meta,name):
@@ -950,6 +988,8 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  at=datetime.now(ZoneInfo('Europe/Istanbul'))
  def eligible(r):
   return opened(r) or later_today(r['start'],r['end'],r.get('clock',''),r.get('conflict',False),at,r.get('opening',''))
+ def pending_day(r):
+  return last_day_unknown(r['start'],r['end'],r.get('clock',''),r.get('conflict',False),at)
  def opened(r):
   return active_window(r['start'],r['end'],r.get('clock',''),r.get('conflict',False),at,r.get('opening',''))=='active'
  stats=status.setdefault('Kariyer Kapısı',dict(count=0,miss=0,error='',url=KARIYER_RSS))
@@ -1006,12 +1046,17 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
   notices.append(dict(id=identity(v),source=name,url=v,kariyer=rss,city=m.get('city',''),district=m.get('district',''),sourceCity=m.get('sourceCity',''),title=titles.get(rss,m['title']).split(' - ',1)[-1][:170],start=m['start'],end=m['end'],clock=m['clock'],opening=m['opening'],verifiedDates=True,note=note,complete=bool(m['criteria'] and not m['missing']),document=next(iter(registry.get('attachments',{}).get(v,[])),'') if not m['missing'] else ''))
  stats.update(miss=len(plans)-resolved,verified=resolved,gazetteVerified=gazette_verified,active=active,criteria=criteria,reasons=dict(reasons),audit=audit)
  if reasons and not stats.get('error'):stats['error']='Bazı kurum kayıtları doğrulanamadı'
- unique=deduplicate([r for r in rows.values() if eligible(r) and r['url'] not in excluded and r.get('city') in TARGET_CITIES and r.get('kind') in ('PDR','İdari')],sources,registry.get('aliases',{}))
+ unique=deduplicate([r for r in rows.values() if (eligible(r) or pending_day(r)) and r['url'] not in excluded and r.get('city') in TARGET_CITIES and r.get('kind') in ('PDR','İdari')],sources,registry.get('aliases',{}))
  order=lambda r:(r['end'],r['clock'] or '23:59',r['source'])
+ pending=[]
+ for r in unique:
+  if pending_day(r):
+   pending.append(dict(r,recheckReason=r.get('recheckReason') or 'Son başvuru günü; kapanış saati belirtilmemiş',lastVerified=r.get('lastVerified') or r['seen']))
+ unique=[r for r in unique if not pending_day(r)]
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,iskurTransport=4,rssTransport=3,scope=list(TARGET_CITIES),timed=timed,updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=4,rssTransport=3,coverageRevision=1,scope=list(TARGET_CITIES),timed=timed,pending=sorted(pending,key=order),updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
  tmp=path.with_suffix('.tmp')
  tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
@@ -1019,3 +1064,4 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  print('RSS kurum doğrulama:',resolved,'/',len(plans),'aktif:',active,'nedenler:',dict(reasons),flush=True)
  print('Kadro:',len(unique),'diğer açık kurum ilanı:',len(notices),'okunan:',read_count,'/',inspected,flush=True)
 if __name__=='__main__':main()
+
