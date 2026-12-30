@@ -148,3 +148,83 @@ class Live(TestCase):
   self.assertEqual(r['kind'],'İdari')
   self.assertIsNone(classify_position('Psikolog','Psikoloji lisans mezunu olmak',exam_year=None,generalized=True))
 
+
+class Reliability(TestCase):
+ def test_new_issuer_routes_are_official(self):
+  import json
+  from pathlib import Path
+  r=json.loads(Path('rss_routes.json').read_text())
+  feed=[(name+' - Personel alımı','https://kariyerkapisi.gov.tr/IlanDetay?i='+guid,'','','') for guid,(name,url) in r['seeds'].items()]
+  sources=scan.register_rss_sources(json.loads(Path('sources.json').read_text()),feed,[],r)
+  for name in ['Şırnak Üniversitesi','Vakıflar Genel Müdürlüğü','Uşak Üniversitesi','Gebze Teknik Üniversitesi','Devlet Hava Meydanları İşletmesi Genel Müdürlüğü','Malatya Turgut Özal Üniversitesi','Tekirdağ Büyükşehir Belediyesi']:
+   self.assertIn(name,sources)
+   for issuer,url in r['seeds'].values():
+    if issuer==name:
+     self.assertTrue(scan.ok(url))
+     self.assertEqual(scan.source_domain(sources[name]),scan.source_domain(url))
+  self.assertEqual(scan.issuer('TEKİRDAĞ BÜYÜKŞEHİR BELEDİYE BAŞKANLIĞI - Memur',sources,r['aliases']),'Tekirdağ Büyükşehir Belediyesi')
+
+ def test_table_codes_are_isolated(self):
+  t=[['Unvan','Başvuru Kodu','Nitelik Kodu','Özel Şartlar','Görev İli'],['Memur','4001','','','Ankara'],['Eğitici','X','4133','Deneyim','Antalya'],['Memur','Y','4001','Sertifika','Ankara']]
+  found=candidates('Personel alımı','', [t],exam_year=None,generalized=True)
+  self.assertEqual([(r[0]['kind'],r[1],r[3]) for r in found],[('PDR','X','Antalya'),('İdari','Y','Ankara')])
+ def test_scope(self):
+  for label in ['P.D.R. lisans mezunu olmak','Psikolojik Danışmanlık / Rehberlik lisans mezunu','Alan ayrımı yapılmaksızın lisans mezunu olmak','Lisans programlarının herhangi birinden mezun olmak']:
+   with self.subTest(label=label):self.assertIsNotNone(classify_position('Memur',label))
+  for label in ['Psikoloji lisans mezunu','4001 hariç','İktisat Fakültesinin lisans programlarının herhangi birinden mezun olmak','PDR mezunu olmayan']:
+   with self.subTest(label=label):self.assertIsNone(classify_position('Memur',label))
+ def test_workplace(self):
+  self.assertEqual(scan.target_place('Görev yapacağı il – Eskişehir'),('Eskişehir',''))
+  self.assertEqual(scan.target_place('Görev yeri: Kepez / Mihalgazi'),('',''))
+  self.assertEqual(scan.target_place('Başvuru adresi: Ankara'),('',''))
+  self.assertEqual(scan.target_place('Sınav yeri: Ankara\nÇalışılacak yer: Alanya'),('Antalya','Alanya'))
+ def test_position_id_per_location(self):
+  t=[['Unvan','Başvuru Kodu','Nitelik Kodu','Görev İli'],['Memur','A','4001','Ankara'],['Memur','A','4001','Antalya']]
+  with patch('scan.read',return_value=('Başvurular 10.12.2026 - 31.12.2026',0,[t])),patch('scan.today','2026-12-25'):
+   rows=scan.inspect(('Personel Alımı','https://example.gov.tr/ilan','','','','Kurum'))[0]
+  self.assertEqual(len({r['id'] for r in rows}),2)
+ def test_directory_clock(self):
+  title='Örnek · 08.01.2027 17:00'
+  self.assertEqual(scan.iskur_clock(title,'2027-01-08'),'17:00')
+  self.assertFalse(scan.iskur_clock(title,'2027-01-09'))
+  self.assertFalse(scan.iskur_clock(title.replace('17:00','00:00'),'2027-01-08'))
+  body='Başvuru tarihleri: 29.12.2026 - 08.01.2027\nMeslek Adı: Eğitici Açık İş Sayısı: 1\nÇalışma Adresi: Kepez / Antalya\nAranan Nitelikler\nPDR lisans mezunu olmak'
+  item=(title,'https://www.iskur.gov.tr/medya/xyz.pdf','Antalya','','2027-01-08','İŞKUR işçi')
+  with patch('scan.today','2026-12-30'),patch('scan.read',return_value=(body,0,[])):
+   row=scan.inspect(item)[0][0]
+   self.assertEqual(row['clock'],'17:00')
+   self.assertNotIn('17:00',row['title'])
+  with patch('scan.today','2026-12-30'),patch('scan.read',return_value=(body.replace('08.01.2027','08.01.2027 saat 16:00'),0,[])):
+   row=scan.inspect(item)[0][0]
+   self.assertTrue(row['recheckReason'])
+   self.assertEqual(row['clock'],'16:00')
+ def test_dates_after_range(self):
+  self.assertEqual(period('29.12.2026 ile 08.01.2027 tarihleri arasında başvuru yapılabilir.')[:2],('2026-12-29','2027-01-08'))
+  self.assertFalse(period('29.12.2026 ile 08.01.2027 tarihleri arasında mülakat yapılacaktır.')[0])
+ def test_gazette_requires_fresh_confirmation(self):
+  import tempfile,os
+  url='https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261224-4-15.pdf'
+  calls=[]
+  def get(u,c):
+   calls.append(c.copy())
+   if len(calls)==1:
+    c['etag']='"v1"';return b'%PDF-1'
+   if len(calls)==2:return None
+   if len(calls)==3:raise TimeoutError()
+   return b'%PDF-2'
+  with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'KAMU_CACHE':tmp}),patch('scan.raw_get',side_effect=get),patch('scan.pdf',side_effect=['first','next']) as extract:
+   self.assertEqual(scan.read_gazette(url)[0],'first')
+   self.assertEqual(scan.read_gazette(url)[0],'first')
+   self.assertEqual(calls[1]['headers'],{'If-None-Match':'"v1"'})
+   with self.assertRaises(TimeoutError):scan.read_gazette(url)
+   self.assertEqual(scan.read_gazette(url)[0],'next')
+   self.assertEqual(extract.call_count,2)
+ def test_recognize_index_not_navigation(self):
+  u='https://www.example.gov.tr/'
+  links=''.join(f'<a href="/DuyuruDetay.aspx?q={i}">Duyurular ve açıklamalar {i}</a>' for i in range(3))
+  self.assertTrue(scan.visible_announcement_list(scan.doc(links.encode()),u))
+  self.assertFalse(scan.visible_announcement_list(scan.doc(links.replace('?q=', '?x=').encode()),u))
+ def test_role_keywords(self):
+  self.assertTrue(scan.recruitment_title('Psikolojik Danışman alınacaktır'))
+  self.assertFalse(scan.recruitment_title('Personel alımı sıkça sorulan sorular'))
+  self.assertTrue(scan.change_title('Personel alımı iptal edilmiştir'))
