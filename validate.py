@@ -1,5 +1,5 @@
 """Validate a recently prepared live snapshot or request a fresh crawl."""
-import json,sys,os
+import json,sys,os,re
 from pathlib import Path
 from datetime import datetime, timedelta
 from scan import TARGET_CITIES,later_today,active_window,last_day_unknown,ok,source_domain,ZoneInfo,critical_coverage
@@ -10,11 +10,15 @@ def verify():
  data=json.loads(raw[12:])
  t=datetime.fromisoformat(data['generated'])
  now=datetime.now(ZoneInfo('Europe/Istanbul'))
- if data['version']!=9 or data.get('iskurTransport')!=4 or data.get('rssTransport')!=3 or data.get('coverageRevision')!=2 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
+ if data['version']!=9 or data.get('iskurTransport')!=4 or data.get('rssTransport')!=3 or data.get('coverageRevision')!=3 or not timedelta(minutes=-2)<=now-t<=timedelta(hours=1):raise ValueError('Yeni tarama gerekiyor')
  if not 0<data['readable']<=data['inspected']:raise ValueError('Okunan belge yok')
  sources=data['sources'];seen=set()
  rss=sources['Kariyer Kapısı']
  if data.get('coverage')!=critical_coverage(sources) or data['coverage']['gazetteTotal']!=21:raise ValueError('Kritik kaynak kapsamı eksik veya tutarsız')
+ for n,x in sources.items():
+  if not 0<=x.get('read',0)<=x.get('inspected',0):raise ValueError('Kaynak sayaçları uyuşmuyor')
+  if n.startswith('İŞKUR') and set(x.get('cityIndex',{}))!=set(TARGET_CITIES):raise ValueError('İŞKUR il tarama kaydı eksik')
+  if 'liveCount' in x and not x.get('indexError',x.get('error')) and x['url'] not in data['criticalCatalog']:raise ValueError('Kritik dizin kaydedilemedi')
  if rss.get('liveCount')!=rss['count']:raise ValueError('RSS canlı kayıt sayısı tutarsız')
  if rss['verified']+len(rss['audit'])!=rss['count']:raise ValueError('Eksik RSS tanı kaydı')
  if not 0<=rss.get('gazetteVerified',-1)<=rss['verified']:raise ValueError('Resmî Gazete doğrulama sayısı geçersiz')
@@ -25,6 +29,7 @@ def verify():
  pending=data['pending']
  for r in data['rows']+data['notices']+timed+pending:
   if r.get('city') not in TARGET_CITIES or r.get('kind') not in ('PDR','İdari'):raise ValueError('İl veya mezuniyet kapsamı dışında ilan')
+  if any(v and not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?',v) for v in [r.get('clock'),r.get('opening')]):raise ValueError('Geçersiz başvuru saati')
   if r in pending:
    valid_dates=last_day_unknown(r['start'],r['end'],r['clock'],False,t) and bool(r.get('recheckReason'))
   else:valid_dates=later_today(r['start'],r['end'],r['clock'],False,t,r['opening']) if r in timed else active_window(r['start'],r['end'],r['clock'],False,t,r['opening'])=='active'

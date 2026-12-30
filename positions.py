@@ -14,19 +14,26 @@ def role_name(value):
 def degree_kind(criteria):
  s=norm(criteria)
  # A numeric code is accepted only in a qualification cell/clause, never a job ID.
- if re.search(r'\b4133\b',s) and not re.search(r'\b4133\b.{0,20}haric',s):return 'PDR'
+ if re.search(r'\b(?:4133|4001)\b.{0,20}(?:haric|disinda|olmamak)',s):return ''
+ if re.search(r'\b4133\b',s):return 'PDR'
  # PDR must occur in the degree requirement itself, not a task description.
+ criteria=re.sub(r'(?i)\bp\s*\.\s*d\s*\.\s*r\b\.?', 'PDR',criteria)
  for clause in re.split(r'[;•]|\.(?=\s+[a-z])',re.sub(r'\s*\n\s*',' ',criteria)):
   n=norm(clause)
+  n=re.sub(r'\bp[ .-]+d[ .-]+r\b','pdr',n)
+  n=re.sub(r'\s*[/&]\s*',' ve ',n)
+  if re.search(r'(?:pdr|rehberlik|danisma(?:nlik)?|mezunu?)\s+(?:haric|disinda|olmayan|olmamak)\b',n):continue
   if re.search(r'psikolojik danisma(?:nlik)? ve rehberlik|rehberlik ve psikolojik danisma(?:nlik)?|\bpdr\b|egitimde psikolojik hizmetler|rehberlik ve psikolojik danisma\b',n) and re.search(r'mezun|lisans program|lisans bolum',n) and not re.search(r'\byuksek lisans\b|\bdoktora\b|(?:pdr|rehberlik|danismanlik)\s+haric',n):
    return 'PDR'
  # Exclude associate/high-school requirements before broad patterns.
  if re.search(r'\bon\s*lisans\b|ortaogretim|\blise\b',s) and not re.search(GENERAL,s):return ''
  broad=re.search(r'(?:universitelerin|yuksekogretim kurumlarinin) (?:en az )?(?:4|dort) yillik (?:lisans )?(?:bolum|program)l(?:ar|er)inin herhangi birinden mezun',s)
- if broad or re.search(GENERAL,s):
+ unrestricted=re.search(r'\b(?:herhangi bir (?:alanda|bolumde|programda) lisans|(?:(?:^|;\s*)(?:universitelerin )?lisans (?:programlarinin|bolumlerinin)|(?:dort|4) yillik (?:fakultelerin|yuksekokullarin)) herhangi birinden|(?:bolum|program|alan) (?:sarti aranmaksizin|ayrimi yapilmaksizin) (?:en az )?lisans)\s+mezun',s)
+ if unrestricted and re.search(r'(?:fakultesi|iktisat|muhendislik|isletme|hukuk|egitim bilimleri).{0,70}lisans programlarinin',s):return ''
+ if broad or unrestricted or re.search(GENERAL,s):
   if re.search(r'herhangi bir lisans(?: programindan)? (?:mezunu |mezun )?(?:olmamak|olmayan)|lisans mezuniyeti bulunmamak|\bon\s*lisans programlarindan herhangi',s):return ''
   if re.search(r'en az ortaogretim|en az lise|en az on lisans',s):return ''
-  if not broad and re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
+  if not broad and not unrestricted and re.search(r'(?:fakultelerinin|fakultesinin|bolumlerinin|programlarinin)\s+herhangi',s):return ''
   return 'İdari'
  # Generic bare "lisans mezunu" only when it is an entire qualification clause.
  if any(re.fullmatch(r'(?:en az )?(?:(?:dort|4) yillik )?(?:lisans|universite|fakulte|yuksekogretim) mezunu (?:olmak|olmasi)',norm(c).strip(' .-')) for c in re.split(r'[;\n•]',criteria)):return 'İdari'
@@ -91,13 +98,14 @@ def header_map(row):
  for i,c in enumerate(row):
   n=norm(c)
   if re.search(r'(?:pozisyon|unvan|kadro|ilan) kodu',n):m['code']=i
-  elif re.search(r'\bunvan[i]?\b|pozisyon adi|meslek adi|kadro adi|^pozisyon$',n):m['role']=i
+  elif re.search(r'\bunvan[i]?\b|pozisyon adi|meslek adi|kadro adi|^pozisyon$|^meslek$|^gorev adi$',n):m['role']=i
   elif re.search(r'ogrenim durumu|mezuniyet durumu|egitim durumu|ogrenim dali',n):m['degree']=i
+  elif re.search(r'nitelik kod',n):m.setdefault('codes',[]).append(i)
   elif re.search(r'aranan|aranilan|nitelik(?:ler|leri|igi)?|ozel sart|mezuniyet sart|basvuru sart',n):m['criteria']=i
   elif re.search(r'\badet\b|kontenjan|kadro sayisi|pozisyon sayisi|adedi',n):m['quota']=i
-  elif re.search(r'\bkod[u]?\b|ilan no|sira no|basvuru no',n):m['code']=i
+  elif re.search(r'\bkod[u]?\b|ilan no|sira no|basvuru no|basvuru kodu',n):m['code']=i
   elif re.search(r'cinsiyet',n):m['gender']=i
-  elif re.search(r'gorev yeri|istihdam yeri|calisma yeri|gorev yapilacak il|^il(?:/ilce)?$|^ilce$|calisma adresi',n):m['loc']=i
+  elif re.search(r'gorev yeri|istihdam yeri|calisma yeri|gorev yapilacak (?:il|yer)|^il(?:\s*/\s*ilce)?$|^ilce$|calisma adresi|atanacagi il|gorev ili|istihdam edilecegi il|^il adi$',n):m['loc']=i
   elif re.search(r'kpss|taban puan|puan turu',n):m.setdefault('score',[]).append(i)
  return m
 def central_notice(title,body):
@@ -121,12 +129,13 @@ def candidates(title,body,tables,exam_year='2026',generalized=False):
   for row in table:
    row=[str(c or '').replace('\n',' ').strip() for c in row]
    proposed=header_map(row)
-   if 'role' in proposed and ('criteria' in proposed or 'degree' in proposed):h=proposed;had_table=True;continue
+   if 'role' in proposed and ('criteria' in proposed or 'degree' in proposed or 'codes' in proposed):h=proposed;had_table=True;continue
    if not h:continue
    get=lambda k:row[h[k]] if k in h and h[k]<len(row) else ''
    role=get('role')
    if not role_name(role) and not generalized:continue
-   criteria=(get('degree')+' ; '+get('criteria')).strip(' ;') or ' ; '.join(row[i] for i in range(len(row)) if i!=h['role'])
+   # Never infer a degree code from a position number, quota or score.
+   criteria=' ; '.join(v for v in [get('degree'),get('criteria')]+[row[i] for i in h.get('codes',[]) if i<len(row)] if v)
    if not re.search(DEGREE,norm(criteria)):continue
    criteria+=' ; '+' '.join(row[i] for i in h.get('score',[]) if i<len(row))+' ; '+get('gender')
    rec=classify_position(role,criteria,title+' '+body,exam_year,generalized)
@@ -158,7 +167,8 @@ def candidates(title,body,tables,exam_year='2026',generalized=False):
  heading=re.compile(r'^\s*(?:[\w.-]{1,16}\s*[-–:.)]\s*)?(?P<role>'+ROLE+r')(?:\s*\([^)]*\))?(?:\s*[:–-]\s*|\s+pozisyonu icin|\s{2,}|\s*$)',re.I)
  role_lead=re.compile(r'^(?:'+ROLE+r'|'+OTHER+r')\b')
  for i,line in enumerate(lines):
-  n=norm(line); m=heading.match(n)
+  # norm collapses spaces, so preserve the actual column boundary first.
+  n=norm(re.sub(r'[ \t]{2,}', ' : ',line.strip(),count=1)); m=heading.match(n)
   if not m:continue
   role=m['role']; parts=[line]
   for l in lines[i+1:i+16]:
@@ -177,4 +187,5 @@ def candidates(title,body,tables,exam_year='2026',generalized=False):
    rec=classify_position(m[1],body,title,exam_year,generalized)
    if rec:rec['checks'].append('Metin ayrıştırması: kadro şartlarını doğrula');results.append((rec,'','','',body))
  return results
+
 
