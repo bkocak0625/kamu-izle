@@ -31,7 +31,7 @@ from datetime import date as Day
 local_state=local()
 gazette_gate=BoundedSemaphore(3)
 iskur_gate=BoundedSemaphore(1)
-def get(u):
+def raw_get(u,conditional=None):
  if not ok(u):raise ValueError('Resmî alan adı değil')
  if not hasattr(local_state,'session'):
   session=requests.Session()
@@ -41,17 +41,20 @@ def get(u):
  for hop in range(6):
   if not ok(u):raise ValueError('Resmî olmayan yönlendirme')
   headers={'Referer':'https://kamuilan.sbb.gov.tr/'} if urlparse(u).hostname=='kamuilan.sbb.gov.tr' and '/ilanDetay.aspx' in u else {}
+  if conditional is not None and hop==0:headers.update(conditional.get('headers',{}))
   with local_state.session.get(u,headers=headers,stream=True,allow_redirects=False,timeout=getattr(local_state,'rss_timeout',(9,22))) as r:
    if r.is_redirect:
     u=urljoin(u,r.headers['Location']);continue
    r.raise_for_status()
+   if conditional is not None and hop==0:
+    if r.status_code==304 and headers:return None
+    if r.status_code==200:conditional['etag']=r.headers.get('ETag','')
    buf=bytearray()
    for c in r.iter_content(65536):
     buf.extend(c)
     if len(buf)>25000000:raise ValueError('Belge 25 MB sınırını aşıyor')
    return bytes(buf)
  raise ValueError('Yönlendirme sınırı')
-raw_get=get
 def get(u):
  if source_domain(u)=='resmigazete.gov.tr':
   with gazette_gate:return raw_get(u)
@@ -119,20 +122,57 @@ def render(u):
    except Exception:pass
    return doc(page.content().encode())
   finally:br.close()
+def cached_text(path):
+ import gzip
+ try:
+  with gzip.open(path,'rt',encoding='utf8') as f:body,tables=json.load(f)
+  if isinstance(body,str) and body.strip() and isinstance(tables,list):
+   path.touch()
+   return body,0,tables
+ except (ValueError,OSError,EOFError,TypeError):pass
+ return None
+
+def read_gazette(u):
+ # Only a fresh HTTP 304 for this exact URL can authorize reuse. Never serve
+ # a stale PDF on timeout, a changed body, a redirect or a missing file.
+ root=Path(os.environ.get('KAMU_CACHE','.kamu-cache'))
+ ref=root/'gazette'/(hashlib.sha256(u.encode()).hexdigest()+'.json')
+ cond={};cached=None
+ try:
+  info=json.loads(ref.read_text())
+  if info['url']==u and iskur_http.strong(info['etag']) and re.fullmatch('[0-9a-f]{64}',info['sha']):
+   cached=cached_text(root/(info['sha']+'.json.gz'))
+   if cached:cond['headers']={'If-None-Match':info['etag']}
+ except (OSError,ValueError,KeyError,TypeError):pass
+ with gazette_gate:b=raw_get(u,cond)
+ if b is None and cached:
+  try:ref.touch()
+  except OSError:pass
+  return cached
+ if not b or not b.startswith(b'%PDF'):raise ValueError('Resmî Gazete PDF doğrulanamadı')
+ result=extract_pdf(b)
+ if not result[1] and iskur_http.strong(cond.get('etag')):
+  try:
+   ref.parent.mkdir(parents=True,exist_ok=True)
+   tmp=ref.with_suffix('.'+str(threading.get_ident()))
+   tmp.write_text(json.dumps(dict(url=u,etag=cond['etag'],sha=hashlib.sha256(b).hexdigest())))
+   tmp.replace(ref)
+  except OSError:pass
+ else:
+  try:ref.unlink(missing_ok=True)
+  except OSError:pass
+ return result
+
 def extract_pdf(b):
  # Cache only extracted text and tables. The original is fetched each run.
  import gzip
  root=Path(os.environ.get('KAMU_CACHE','.kamu-cache'))
  path=root/(hashlib.sha256(b).hexdigest()+'.json.gz')
  if path.exists():
-  try:
-   with gzip.open(path,'rt',encoding='utf8') as f:
-    body,tables=json.load(f)
-   if isinstance(body,str) and isinstance(tables,list):
-    path.touch();return body,0,tables
-  except (ValueError,OSError,EOFError):pass
+  hit=cached_text(path)
+  if hit and (hit[2] or re.search(ROLE,norm(hit[0])) or not re.search(r'\b(?:4001|4133|pdr)\b|herhangi bir lisans|psikolojik danis',norm(hit[0]))):return hit
  body=pdf(b);tables=[];miss=0
- if re.search(ROLE,norm(body)):
+ if re.search(ROLE+r'|\b(?:4001|4133|pdr)\b|herhangi bir lisans|psikolojik danis',norm(body)):
   try:tables,miss=pdf_tables(b)
   except Exception:miss=1
  if not miss:
@@ -178,6 +218,7 @@ def portal_links(body):
 
 @lru_cache(maxsize=48)
 def read(u,depth=0):
+ if gazette_url(u):return read_gazette(u)
  b=get(u)
  if b.startswith(b'%PDF'):
   return extract_pdf(b)
@@ -185,7 +226,7 @@ def read(u,depth=0):
  if b.startswith(b'PK'):
   body,tables=office(b);return body,0,tables
  a=doc(b)
- if not depth and source_domain(u) in ('siberguvenlik.gov.tr','devtiyatro.gov.tr','tcdd.gov.tr','hmb.gov.tr'):
+ if not depth and source_domain(u) in ('siberguvenlik.gov.tr','devtiyatro.gov.tr','tcdd.gov.tr','hmb.gov.tr','hacibayram.edu.tr'):
   preview=doc(b)
   for x in preview.xpath('//script|//style|//header|//footer|//nav|//aside'):x.drop_tree()
   if len(txt(preview))<250:a=render(u)
@@ -218,6 +259,9 @@ def read(u,depth=0):
    label=txt(el) or el.get('title') or ''
    v=urldefrag(urljoin(base,'/'+link if link.startswith('uploads/') and source_domain(u)=='sivas.edu.tr' else link))[0]
    if re.search(r'yonetmelik|mevzuat|kvkk|aydinlatma|kilavuz|yönerge|iletişim|akademik.takvim',unquote(v),re.I):continue
+   # Skip old appointment/result attachments only, never corrections or a call.
+   attachment=key(label+' '+unquote(urlparse(v).path.rsplit('/',1)[-1]))
+   if re.search(r'sozlesme yapmaya hak kazanan|yedek aday listesi|nihai sonuc listesi',attachment) and not change_title(attachment):continue
    if ytb_attachment(u,v):
     if v in seen:continue
     if len(seen)>=12:miss+=1;break
@@ -264,7 +308,7 @@ def regulation_url(u):
  return bool(re.search(REGULATION,norm(urlparse(u).path)))
 def recruitment_title(t):
  n=norm(t)
- return bool(re.search(VACANCY+r'|personeli alinacag|personel alinacag|basvuruya acil|personel alimi|personel temin|memur alinacag',n) and not re.search(NONJOB+r'|yedek (?:liste|sira)|yedeklerden|hak kazanan|kura cekimi|basvuru sonuclari|yerlestirme sonucu',n))
+ return bool(re.search(VACANCY+r'|(?:psikolojik danisman|rehber ogretmen|egitici|egitmen|pdr uzmani|buro personeli|bilgisayar isletmeni|vhki|zabit kati[bp]i) (?:alinacak|alinacaktir|araniyor|ilan[i]?|istihdami)|personeli alinacag|personel alinacag|basvuruya acil|personel alimi|personel temin|memur alinacag',n) and not re.search(NONJOB+r'|sikca sorulan sorular|eski donem sinav sorulari|sozlesme yapmaya hak|yedek (?:liste|sira)|yedeklerden|hak kazanan|kura cekimi|basvuru sonuclari|yerlestirme sonucu',n))
 def change_title(t):
  return bool(re.search(CHANGE,norm(t)))
 def generic_links(a,u):
@@ -298,7 +342,12 @@ def visible_announcement_list(a,u):
   if not ok(v) or source_domain(v)!=source_domain(u) or v==urldefrag(u)[0]:continue
   path=norm(unquote(urlparse(v).path))
   if len(txt(l))<18:continue
-  if re.search(r'/(?:duyuru(?:lar)?|duyuru-detay|ilan(?:lar)?|haber(?:ler)?|announcement(?:detail)?)/[^/]+',path) and not re.search(r'/(?:kategori|category|arsiv|archive|sayfa)(?:/|$)',path):
+  # Some official announcement lists use id-based detail links.
+  if re.search(r'/(?:duyurudetay|ilandetay|duyuru|ilan|duyuru-detay)(?:[.]aspx|[.]php)?$',path) and re.search(r'(?:^|&)(?:id|q|duyuruid|ilanid)=\d+(?:&|$)',urlparse(v).query,re.I):
+   entries.add(v)
+  if source_domain(u)=='osym.gov.tr' and re.search(r'/tr-\d+/[^/]+[.]html$',path) and re.search(r'20\d{2}',txt(l)):
+   entries.add(v)
+  if re.search(r'/(?:duyuru(?:lar)?|duyuru-detay|ilan(?:lar)?|haber(?:ler)?|announcement(?:detail)?|news-detail|duyurudetay|duyuru_detay)/[^/]+',path) and not re.search(r'/(?:kategori|category|arsiv|archive|sayfa)(?:/|$)',path):
    entries.add(v)
  return len(entries)>=3
 
@@ -553,30 +602,30 @@ DISTRICTS={
 }
 # District names that repeat outside the focus provinces need a province or explicit local source.
 AMBIGUOUS_DISTRICTS={'aksu','kemer','golbasi','inonu','han','evren','tepebasi'}
+# Match only explicitly labelled workplaces. Neither an exam venue, the
+# application address nor the city where an issuer is based is a workplace.
+WORKPLACE=re.compile(r'(?im)(?:^|[^\w])(?:görev yeri|görev yapılacak yer|çalışma yeri|çalışma adresi|istihdam yeri|görev yapılacak il|istihdam edileceği il|görev ili|görev yapacağı (?:il|yer)|atanacağı il|çalışılacak (?:il|yer)|görevlendirileceği (?:il|yer))\s*[:\-–]\s*([^\n;|]+)')
+def workplace(body):
+ return ' / '.join(WORKPLACE.findall(body))
+
 def target_place(body,location='',sourcecity='',name=''):
- city,district=job_location(body,location)
+ loc=location or workplace(body)
+ if not loc:return '',''
+ city,district=job_location('',loc)
+ n=norm(loc)
  if city:
   if city in DISTRICTS:
-   n=norm(location or ' '.join(re.findall(r'(?im)(?:görev yeri|görev yapılacak yer|çalışma yeri|çalışma adresi|istihdam yeri|görev yapılacak il|istihdam edileceği il)\s*[:\-]\s*([^\n;]+)',body)))
    ds=[d for d in DISTRICTS[city] if re.search(r'(?<![a-z])'+re.escape(norm(d))+r'(?![a-z])',n)]
    if len(ds)==1:district=ds[0]
   return city,district
- # District-only explicit workplace fields are enough where unambiguous.
- loc=location or ' '.join(re.findall(r'(?im)(?:görev yeri|görev yapılacak yer|çalışma yeri|çalışma adresi|istihdam yeri|görev yapılacak il|istihdam edileceği il)\s*[:\-]\s*([^\n;]+)',body))
- n=norm(loc)
  if any(re.search(r'(?<![a-z])'+re.escape(norm(p))+r'(?![a-z])',n) for p in PROVINCES):return '',''
- for c,ds in DISTRICTS.items():
-  for d in ds:
-   if re.search(r'(?<![a-z])'+re.escape(norm(d))+r'(?![a-z])',n) and (norm(d) not in AMBIGUOUS_DISTRICTS or sourcecity==c):
-    return c,d
- return '',''
+ matches=[(c,d) for c,ds in DISTRICTS.items() for d in ds if re.search(r'(?<![a-z])'+re.escape(norm(d))+r'(?![a-z])',n) and (norm(d) not in AMBIGUOUS_DISTRICTS or sourcecity==c)]
+ return matches[0] if len(matches)==1 else ('','')
 
 def job_location(body,location=''):
  # Only actual workplace fields; office address, exam venue and issuer are not evidence.
- if not location:
-  matches=re.findall(r'(?im)(?:görev yeri|görev yapılacak yer|çalışma yeri|çalışma adresi|istihdam yeri|görev yapılacak il|istihdam edileceği il)\s*[:\-]\s*([^\n;]+)',body)
-  if not matches:return '',''
-  location=' / '.join(matches)
+ location=location or workplace(body)
+ if not location:return '',''
  n=norm(location)
  matches=[p for p in PROVINCES if re.search(r'(?<![a-z])'+re.escape(norm(p))+r'(?![a-z])',n)]
  if len(matches)!=1:return '',''
@@ -587,6 +636,17 @@ def job_location(body,location=''):
   district=other.title()
  return city,district
 
+@lru_cache(maxsize=1)
+def attachment_routes():
+ try:return json.loads(Path('rss_routes.json').read_text()).get('attachments',{})
+ except (OSError,ValueError):return {}
+
+def iskur_clock(title,end):
+ # Directory rows include a trailing date and clock. Midnight is a next-day
+ # sentinel. It cannot establish the application closing time.
+ m=re.search(r' · (\d{1,2}[./-]\d{1,2}[./-]20\d\d)\s+((?:[01]\d|2[0-3]):[0-5]\d)(?::00)?\s*$',title)
+ return m[2] if m and m[2]!='00:00' and date(m[1])==end else ''
+
 def inspect(item):
  title,url,sourcecity,start,end,name=item
  try:
@@ -595,8 +655,7 @@ def inspect(item):
   print('Belge okunamadı:',url,str(e)[:160],flush=True)
   return [],False,0,{'error':reason(e)}
  results=[]
- try:extra_docs=json.loads(Path('rss_routes.json').read_text()).get('attachments',{}).get(url,[])
- except (OSError,ValueError):extra_docs=[]
+ extra_docs=attachment_routes().get(url,[])
  for v in extra_docs:
   try:
    part,pm,tt=read(v,1)
@@ -605,6 +664,9 @@ def inspect(item):
   except Exception as e:
    miss+=1;print('Resmî ilan eki okunamadı:',v,str(e)[:120],flush=True)
  da,db,dc,df,opening=period(body)
+ listed_clock=iskur_clock(title,end) if name.startswith('İŞKUR') and db and db==end else ''
+ document_clock=dc
+ if listed_clock and not dc:dc=listed_clock
  if re.search(r'(?:ilan(?:i|imiz)?|alim(?:i)?|basvurular) (?:iptal edilmis|iptal edildi|durduruldu|sona ermis|sona erdi)',norm(body[:4500])):df=True
  if end and db and db!=end:df=True
  if start and da and da!=start:df=True
@@ -630,29 +692,44 @@ def inspect(item):
   rs=a;re_=b
   if b and end and b!=end:conflict=True
   if a and start and a!=start:conflict=True
+  clock_mismatch=bool(listed_clock and b==end and any(t and t[:5]!=listed_clock for t in (document_clock,clock)))
+  if listed_clock and b==end:
+   if clock_mismatch:clock=min(t for t in (clock,document_clock,listed_clock) if t)
+   else:clock=clock or listed_clock
   at=now
   if today!=at.date().isoformat():at=datetime.fromisoformat(today+'T'+at.strftime('%H:%M')).replace(tzinfo=at.tzinfo)
   opening=meta["opening"] or start_clock(body,a)
   window=active_window(a,b,clock,conflict,at,opening)
   if window!='active' and not later_today(a,b,clock,conflict,at,opening) and not last_day_unknown(a,b,clock,conflict,at):
    meta['unverified_candidates']+=int(window=='unknown');continue
-  if miss:result['checks'].append('Bazı ilan ekleri okunamadı')
+  if clock_mismatch:
+   result.update(recheckReason='İŞKUR listesi ve belgede kapanış saatleri farklı',lastVerified=today)
+  elif listed_clock and not document_clock and clock==listed_clock:result['clockSource']='İŞKUR il listesi'
+  if miss:
+   result['checks'].append('Bazı ilan ekleri okunamadı')
+   result.update(recheckReason='İlanın bazı ekleri veya tabloları okunamadı',lastVerified=today)
   # Common conditions may apply to all rows; never assume they are fulfilled.
   result['notice']='Genel şartlar ve varsa düzeltme ilanını kontrol et.'
   city,district=target_place(criteria,location,sourcecity,name)
-  if not city and len(all_candidates)==1:
+  if not city and not location and not workplace(criteria) and (len(all_candidates)==1 or (not tables and not name.startswith('İŞKUR') and len(WORKPLACE.findall(body))==1)):
    city,district=target_place(body,sourcecity=sourcecity,name=name)
-  if not city:result['checks'].append('Görev yeri doğrulanmalı')
+  if not city:
+   meta['unverified_candidates']+=1
+   meta['placeUnknown']=meta.get('placeUnknown',0)+1
+   result['checks'].append('Görev yeri doğrulanmalı')
   if name=='İŞKUR işçi':result['status']='İşçi / şirket'
   apply=''
   for m in re.finditer(r'https?://[^\s<>()"\']+',body):
    v=m[0].rstrip('.,;')
    if ok(v) and urlparse(v).hostname in ('kariyerkapisi.gov.tr','turkiye.gov.tr','www.turkiye.gov.tr','isealimkariyerkapisi.cbiko.gov.tr'):apply=v;break
   anchor=(norm(title)+' '+a+' '+b) if name=='SBB' else url
-  uid=identity(anchor+'?position='+norm(code or result['role']+' '+criteria))
+  uid=identity(anchor+'?position='+norm(code or result['role']+' '+criteria)+'&place='+key(city+' '+district))
+  display=title
+  if name.startswith('İŞKUR'):
+   display=re.sub(r' · \d{1,2}[./-]\d{1,2}[./-]20\d\d\s+\d{2}:\d{2}(?::\d{2})?\s*$','',title)
   result['excerpt']=re.sub(r'\b\d{7,}\b|\S+@\S+','…',result['excerpt'])
   if name=='SBB':result['checks'].append('SBB ilan bağlantısı geçici olabilir. Kurum duyurusunu kontrol et.')
-  results.append(dict(result,clock=clock,opening=opening,positionCode=code,title=title[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=9,verifiedDates=True,seen=today))
+  results.append(dict(result,clock=clock,opening=opening,positionCode=code,title=display[:150]+' · '+result['role']+(' ('+code+')' if code else ''),url=url,city=city,district=district,sourceCity=sourcecity,start=rs,end=re_,source=name,id=uid,quota=quota if quota.isdigit() else '',apply=apply,version=9,verifiedDates=True,seen=today))
  return results,True,miss,meta
 
 def reason(e):
@@ -789,7 +866,7 @@ def catalog_links(name,url,st,live,old,new,at):
  for row in entries:
   if not isinstance(row,(list,tuple)) or len(row)!=5 or not all(isinstance(v,str) for v in row):continue
   title,v,*_=row
-  if title and (bool(portal_links(v)) and ok(v) if name=='Kariyer Kapısı' else gazette_url(v) and urlparse(v).path.startswith(urlparse(url).path[:-4]+'-')):
+  if title and (bool(portal_links(v)) and ok(v) and urlparse(v).hostname=='kariyerkapisi.gov.tr' and urlparse(v).path.lower()=='/ilandetay' if name=='Kariyer Kapısı' else gazette_url(v) and urlparse(v).path.startswith(urlparse(url).path[:-4]+'-')):
    cached.append(tuple(row))
  new[url]=dict(day=prior['day'],links=cached)
  # Never use cached entries to work around a denial or an explicit missing page.
@@ -854,6 +931,8 @@ def iskur_previous_state(previous,status,fresh):
  return withdrawn,pending
 def main():
  iskur_http.prune()
+ for f in (Path(os.environ.get('KAMU_CACHE','.kamu-cache'))/'gazette').glob('*.json'):
+  if time.time()-f.stat().st_mtime>30*86400:f.unlink()
  for f in Path(os.environ.get('KAMU_CACHE','.kamu-cache')).glob('*.json.gz'):
   if time.time()-f.stat().st_mtime>30*86400:f.unlink()
  sources=json.loads(Path('sources.json').read_text())
@@ -920,15 +999,17 @@ def main():
  print('İncelenecek benzersiz bağlantı:',len(items),flush=True)
  rows={};metadata={};blocked=0;failures={};excluded=set()
  # Separate slow İŞKUR transfers from all other document workers.
- with ThreadPoolExecutor(7) as pool, ThreadPoolExecutor(1) as iskur_pool:
+ # Keep Gazette queues independent so slow institutional requests cannot
+ # hold up daily issues. The same three-request host semaphore still applies.
+ with ThreadPoolExecutor(6) as pool, ThreadPoolExecutor(3) as gazette_pool, ThreadPoolExecutor(1) as iskur_pool:
   iskur_items=[item for item in items.values() if source_domain(item[1])=='iskur.gov.tr']
-  pending={item[1]:pool.submit(safe_inspect,item) for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
+  pending={item[1]:(gazette_pool if gazette_url(item[1]) else pool).submit(safe_inspect,item) for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
   batch=iskur_pool.submit(iskur_queue.run,iskur_items,known,safe_inspect,iskur_http.PACING)
   iskur_results,retried,recovered=batch.result()
   results={u:f.result() for u,f in pending.items()}
   results.update(iskur_results)
   rss_retried,rss_recovered=recover_rss_documents(results,items.values(),extra)
-  other_urls={item[1] for item in items.values() if source_domain(item[1])!='iskur.gov.tr'}
+  other_urls={item[1] for item in items.values() if source_domain(item[1])!='iskur.gov.tr' and item[1] not in extra}
   other_retried,other_recovered=recover_rss_documents(results,items.values(),other_urls,rss_retried,12)
   for item in items.values():
    url=item[1]
@@ -944,6 +1025,7 @@ def main():
    st['read']=st.get('read',0)+int(readable)
    st['attachmentsOrTables']=st.get('attachmentsOrTables',0)+miss
    st['uncertain']=st.get('uncertain',0)+meta.get('unverified_candidates',0)
+   if meta.get('placeUnknown'):st['placeUnknown']=st.get('placeUnknown',0)+meta['placeUnknown']
    status[item[-1]]['miss']+=int(not readable)+miss+int(meta.get('unverified_candidates',0)>0)
    read_count+=int(readable)
    original=next((t for t,u,*_ in found.get(item[-1],[]) if u==item[1]),item[0])
@@ -1132,10 +1214,21 @@ def publish(status,plans,found,registry,metadata,failures,excluded,rows,sources,
  timed={'rows':[r for r in unique if not opened(r)],'notices':[]}
  unique=[r for r in unique if opened(r)]
  notices=[]
- data=dict(version=9,iskurTransport=4,rssTransport=3,coverageRevision=2,coverage=critical_coverage(status),criticalCatalog=catalog or {},scope=list(TARGET_CITIES),timed=timed,pending=sorted(pending,key=order),updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
+ data=dict(version=9,iskurTransport=4,rssTransport=3,coverageRevision=3,coverage=critical_coverage(status),criticalCatalog=catalog or {},scope=list(TARGET_CITIES),timed=timed,pending=sorted(pending,key=order),updated=at.strftime('%d.%m.%Y %H:%M'),generated=at.isoformat(),sources=status,rows=sorted(unique,key=order),notices=sorted(notices,key=order),inspected=inspected,readable=read_count,correctionBlocked=blocked)
  if not read_count:raise RuntimeError('Hiçbir belge okunamadı, yayın durduruldu.')
+ # Keep published JS compact and expose missing coverage in the Actions summary.
+ report=os.environ.get('GITHUB_STEP_SUMMARY')
+ if report and catalog is not None:
+  cov=data['coverage']
+  issues=sum(bool(x.get('error') or x.get('miss')) for x in status.values())
+  with open(report,'a',encoding='utf8') as out:
+   print('## Kamuİzle — '+data['updated'],file=out)
+   print(f"\n{read_count}/{inspected} belge okundu. {issues} kaynakta eksik var.\n",file=out)
+   print(f"Kariyer Kapısı: {resolved}/{len(plans)} doğrulandı. Resmî Gazete: {cov['gazetteAvailable']}/{cov['gazetteTotal']} dizin.",file=out)
+   if cov['criticalIncomplete']:print('::warning::Kritik ilan dizinlerinde eksik var')
+   if reasons:print('\n'+ ' · '.join(f'{k}: {v}' for k,v in reasons.most_common()),file=out)
  tmp=path.with_suffix('.tmp')
- tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False))
+ tmp.write_text('window.DATA='+json.dumps(data,ensure_ascii=False,separators=(',',':')))
  tmp.replace(path)
  print('RSS kurum doğrulama:',resolved,'/',len(plans),'aktif:',active,'nedenler:',dict(reasons),flush=True)
  print('Kadro:',len(unique),'diğer açık kurum ilanı:',len(notices),'okunan:',read_count,'/',inspected,flush=True)
