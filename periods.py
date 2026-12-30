@@ -49,7 +49,7 @@ def period(body):
   if o:opening.add(o)
   if c:closing.add(c)
  for m in re.finditer(LABEL,s):
-  seg=re.split(STOP,s[m.start():m.end()+320],1)[0]
+  seg=re.split(STOP,s[m.start():m.end()+320],maxsplit=1)[0]
   if re.match(r'(?:basvuru|muracaat) (?:sonuc|sahibi|ucreti|belgeleri)',seg):continue
   ds=list(re.finditer(D,seg))
   if not ds:continue
@@ -84,6 +84,9 @@ def period(body):
    v=date(m[1]);c=time_after(s[m.end():])
    if is_end:add('',v,'',c)
    else:add(v,'',c)
+ # Application windows where the label follows the dates.
+ for m in re.finditer(r'('+D+r')\s*(?:-|ile|ila)\s*('+D+r')\s+tarihleri arasinda\s+(?:elektronik (?:olarak|ortamda) )?(?:basvuru(?:lar)? (?:yapil|alin)|muracaat edil)',s):
+  add(date(m[1]),date(m[2]))
  if re.search(r'basvuru (?:tarihleri|suresi).{0,40}baslangic tarihi',s):
   for m in re.finditer(r'baslangic tarihi\s*:?\s*('+D+r').{0,55}?bitis tarihi\s*:?\s*('+D+r')',s):
    add(date(m[1]),date(m[2]),'',time_after(s[m.end():]))
@@ -103,6 +106,9 @@ def period(body):
  if a and b:
   for m in re.finditer(r'('+D+r')\s*(?:tarihinde\s*)?saat\s*('+TIME+r')\s*[\x27]?(?:a|e|ye|ya)?\s*kadar\s+(?:elden teslim|basvurular? (?:yapil|alin)|basvuru yapil)',s):
    if date(m[1])==b and re.search(r'basvurular? .{0,280}$',s[max(0,m.start()-300):m.start()]):closing.add(m[2].replace('.',':').zfill(5))
+ for values in (opening,closing):
+  for v in list(values):
+   if len(v)==8 and v.endswith(':00'):values.discard(v[:5])
  conflict=any(len(v)>1 for v in (starts,ends,opening,closing)) or bool(a and b and a>b)
  return a,b,next(iter(closing),''),conflict,next(iter(opening),'')
 def dates(body):
