@@ -147,6 +147,38 @@
     "1db8aa27-5562-4aba-9392-d02382e84c8f": [
       "Türkiye Cumhuriyeti Devlet Demiryolları",
       "https://www.tcdd.gov.tr/duyurular/tc-devlet-demiryollari-isletmesi-genel-mudurlugu-mufettis-yardimciligi-giris-sinavi-duyurusu/"
+    ],
+    "e158058d-46df-47ab-9964-82895bb858f9": [
+      "Devlet Hava Meydanları İşletmesi Genel Müdürlüğü",
+      "https://www.dhmi.gov.tr/Sayfalar/DuyuruDetay.aspx?q=264"
+    ],
+    "e2d24671-a4dc-414a-9e13-b3d048d1c770": [
+      "Devlet Hava Meydanları İşletmesi Genel Müdürlüğü",
+      "https://ssd.dhmi.gov.tr/Sayfalar/DuyuruDetay.aspx?q=263"
+    ],
+    "5cbb239f-7191-4526-b991-bb7c2d98dd19": [
+      "Vakıflar Genel Müdürlüğü",
+      "https://www.vgm.gov.tr/duyurular/vakiflar-genel-mudurlugu-mufettis-yardimciligi-giris-2"
+    ],
+    "2f53c74a-2c45-4002-9d62-4c7a08b8bfff": [
+      "Şırnak Üniversitesi",
+      "https://personeldb.sirnak.edu.tr/tr/aktivite/sozlesmeli-657-sk-4b-personel-alim-ilani/54020"
+    ],
+    "f1658061-583e-4ea2-afbd-03bf72ae4ed2": [
+      "Uşak Üniversitesi",
+      "https://usak.edu.tr/Home/Duyuru/1/17141"
+    ],
+    "48df0491-e4f8-4aaf-9857-a1a516d074f2": [
+      "Gebze Teknik Üniversitesi",
+      "https://www.gtu.edu.tr/icerik/1737/32534/display.aspx"
+    ],
+    "7d4e1629-5a20-4e48-9693-61af8118ee0a": [
+      "Malatya Turgut Özal Üniversitesi",
+      "https://ozal.edu.tr/page/announcement/universitemiz-4b-sozlesmeli-personel-alim-ilani-2026-2-2326"
+    ],
+    "222e49ae-d762-4b37-85ee-3c06c9487059": [
+      "Tekirdağ Büyükşehir Belediyesi",
+      "https://tekirdag.bel.tr/duyuru/18630"
     ]
   },
   "aliases": {
@@ -173,6 +205,9 @@
     ],
     "Orta Doğu Teknik Üniversitesi": [
       "ODTÜ"
+    ],
+    "Tekirdağ Büyükşehir Belediyesi": [
+      "Tekirdağ Büyükşehir Belediye Başkanlığı"
     ]
   },
   "attachments": {
@@ -285,7 +320,15 @@
     "Türkiye Su Enstitüsü": "https://www.suen.gov.tr/duyurular",
     "Trabzon Üniversitesi": "https://personel.trabzon.edu.tr/Duyuru",
     "Kıyı Emniyeti Genel Müdürlüğü": "https://www.kiyiemniyeti.gov.tr/",
-    "Balıkesir Üniversitesi": "https://personel.balikesir.edu.tr/duyurular"
+    "Balıkesir Üniversitesi": "https://personel.balikesir.edu.tr/duyurular",
+    "Devlet Hava Meydanları İşletmesi Genel Müdürlüğü": "https://www.dhmi.gov.tr/",
+    "Vakıflar Genel Müdürlüğü": "https://www.vgm.gov.tr/duyurular",
+    "Şırnak Üniversitesi": "https://personeldb.sirnak.edu.tr/",
+    "Uşak Üniversitesi": "https://usak.edu.tr/",
+    "Recep Tayyip Erdoğan Üniversitesi": "https://personel.erdogan.edu.tr/",
+    "Gebze Teknik Üniversitesi": "https://www.gtu.edu.tr/",
+    "Malatya Turgut Özal Üniversitesi": "https://ozal.edu.tr/",
+    "Tekirdağ Büyükşehir Belediyesi": "https://tekirdag.bel.tr/"
   },
   "copies": {
     "7022fcd3-a485-44ee-ab68-bb56896925a1": [
@@ -350,7 +393,36 @@
       "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/11/20261126-4-10.pdf",
       "Türkiye Su Enstitüsü",
       "Sözleşmeli Personel Alım İlanı"
+    ],
+    "2f71ddf4-5d58-4620-8349-564d96047364": [
+      "Ankara Hacı Bayram Veli Üniversitesi",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261224-4-15.pdf",
+      "Ankara Hacı Bayram Veli Üniversitesi",
+      "Sözleşmeli Personel (4/B) Alım İlanı"
+    ],
+    "88db3d6e-8827-4688-aa8d-332879fe9549": [
+      "Çevre Bakanlığı Personel",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261224-4-1.pdf",
+      "Çevre Şehircilik ve İklim Değişikliği Bakanlığı",
+      "Çevre ve Şehircilik Uzman Yardımcısı Alım İlanı"
+    ],
+    "2f53c74a-2c45-4002-9d62-4c7a08b8bfff": [
+      "Şırnak Üniversitesi",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261225-4-13.pdf",
+      "Şırnak Üniversitesi",
+      "Sözleşmeli (657 S.K. 4/B) Personel Alım İlanı"
+    ],
+    "f1658061-583e-4ea2-afbd-03bf72ae4ed2": [
+      "Uşak Üniversitesi",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261228-4-3.pdf",
+      "Uşak Üniversitesi",
+      "Sözleşmeli Personel Alım İlanı"
+    ],
+    "222e49ae-d762-4b37-85ee-3c06c9487059": [
+      "Tekirdağ Büyükşehir Belediyesi",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261226-4-13.pdf",
+      "Tekirdağ Büyükşehir Belediye Başkanlığı",
+      "İlk Defa Atanmak Üzere Memur Alım İlanı"
     ]
   }
 }
-
