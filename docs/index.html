@@ -53,9 +53,9 @@ function card(r,stale){
 function showHealth(){
  if(!D)return;
  const issues=Object.entries(D.sources||{}).filter(([n,v])=>n!=='Kariyer Kapısı'&&(v.error||v.miss)).sort(([a],[b])=>a.localeCompare(b,'tr'));
- const group=(key,label,content)=>{
+ const group=(key,label,content,total=content.length)=>{
   $(key+'Details').hidden=!content.length;
-  $(key+'Title').textContent=label+' ('+content.length+')';
+  $(key+'Title').textContent=label+' ('+total+')';
   $(key+'Issues').innerHTML=content.join('');
  };
  const item=(name,url,why)=>'<div class="source">'+(url&&/^https:\/\//i.test(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>':'<b>'+esc(name)+'</b>')+'<small>'+esc(why)+'</small></div>';
@@ -64,7 +64,7 @@ function showHealth(){
   return item(name,x.url,why.join(' · ')||'Düzeltme veya iptal kontrolü gerekiyor');
  }));
  const rss=D.sources?.['Kariyer Kapısı'];
- group('rss','Kariyer Kapısı’nda doğrulanamayan kayıtlar',Object.entries(rss?.reasons||{}).sort((a,b)=>b[1]-a[1]).map(([reason,num])=>item(reason+' · '+num,'',[...new Set((rss.audit||[]).filter(r=>r.reason===reason).map(r=>r.issuer))].join(', '))));
+ group('rss','Kariyer Kapısı’nda doğrulanamayan kayıtlar',Object.entries(rss?.reasons||{}).sort((a,b)=>b[1]-a[1]).map(([reason,num])=>item(reason+' · '+num,'',[...new Set((rss.audit||[]).filter(r=>r.reason===reason).map(r=>r.issuer))].join(', '))),rss?.audit?.length);
 }
 function draw(){
  const now=Date.now(),today=dateFmt.format(new Date(now)),stale=!D||!Number.isFinite(Date.parse(D.generated))||now-Date.parse(D.generated)>36*36e5;
