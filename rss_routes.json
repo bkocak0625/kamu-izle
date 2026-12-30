@@ -208,6 +208,9 @@
     ],
     "Tekirdağ Büyükşehir Belediyesi": [
       "Tekirdağ Büyükşehir Belediye Başkanlığı"
+    ],
+    "Emniyet Genel Müdürlüğü": [
+      "İçişleri Bakanlığı Emniyet Genel Müdürlüğü"
     ]
   },
   "attachments": {
@@ -328,7 +331,8 @@
     "Recep Tayyip Erdoğan Üniversitesi": "https://personel.erdogan.edu.tr/",
     "Gebze Teknik Üniversitesi": "https://www.gtu.edu.tr/",
     "Malatya Turgut Özal Üniversitesi": "https://ozal.edu.tr/",
-    "Tekirdağ Büyükşehir Belediyesi": "https://tekirdag.bel.tr/"
+    "Tekirdağ Büyükşehir Belediyesi": "https://tekirdag.bel.tr/",
+    "Emniyet Genel Müdürlüğü": "https://www.egm.gov.tr/duyurular"
   },
   "copies": {
     "7022fcd3-a485-44ee-ab68-bb56896925a1": [
@@ -337,6 +341,9 @@
     "0c36199b-a675-4ed5-b418-7df9decea6fa": [
       "https://www.tarimorman.gov.tr/Sayfalar/Detay.aspx?Liste=Duyuru&OgeId=2755",
       "https://www.tarimorman.gov.tr/PERGEM/Duyuru/651/Tarim-Ve-Orman-Uzman-Yardimciligi-Yarisma-Sinavi-Ilani"
+    ],
+    "2f53c74a-2c45-4002-9d62-4c7a08b8bfff": [
+      "https://personeldb.sirnak.edu.tr/file/aktiviteFiles/ilan-metni-icin-tiklayiniz_f5d6a6c1-b52a-4489-9c18-1151b4f2ca50.pdf"
     ]
   },
   "gazette": {
@@ -423,6 +430,18 @@
       "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261226-4-13.pdf",
       "Tekirdağ Büyükşehir Belediye Başkanlığı",
       "İlk Defa Atanmak Üzere Memur Alım İlanı"
+    ],
+    "8ceea7ca-f98b-4ced-acfd-ab6b1dbb3348": [
+      "Ticaret Bakanlığı",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261230-4-3.pdf",
+      "Ticaret Bakanlığı",
+      "Personel Alım İlanı"
+    ],
+    "5cdaa658-b53e-4a17-999e-c724bfa01b31": [
+      "MSB Personel Temin",
+      "https://www.resmigazete.gov.tr/ilanlar/eskiilanlar/2026/12/20261230-4-1.pdf",
+      "Millî Savunma Bakanlığı",
+      "Uzman Yardımcısı Alım İlanı"
     ]
   }
 }
