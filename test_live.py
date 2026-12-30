@@ -228,3 +228,12 @@ class Reliability(TestCase):
   self.assertTrue(scan.recruitment_title('Psikolojik Danışman alınacaktır'))
   self.assertFalse(scan.recruitment_title('Personel alımı sıkça sorulan sorular'))
   self.assertTrue(scan.change_title('Personel alımı iptal edilmiştir'))
+ def test_new_portal_headlines(self):
+  for title in ('Kadrolu Psikolog Alım İlanı','Kadrolu Avukat İlanı','Kadrolu Elektronik Haberleşme Teknikeri Alım İlanı'):
+   self.assertTrue(scan.recruitment_title(title))
+  self.assertFalse(scan.recruitment_title('Kadrolu Psikolog Alım İlanı sınav sonuçları'))
+  self.assertIsNone(classify_position('Psikolog','Psikoloji bölümü lisans mezunu olmak',generalized=True))
+ def test_application_label_after_clocks(self):
+  body="12.01.2027 tarihinde saat 09.00’da başlayıp 25.01.2027 tarihinde saat 16.30’da sona erecek başvuru süresi içinde"
+  self.assertEqual(period(body),('2027-01-12','2027-01-25','16:30',False,'09:00'))
+  self.assertFalse(period(body.replace('başvuru süresi','mülakat süresi'))[0])
