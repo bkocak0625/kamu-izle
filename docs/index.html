@@ -12,6 +12,9 @@ header{padding-top:24px}b.logo{background:#fff;padding:8px 14px;border-radius:14
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 
 #cityFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px 0}#cityFilters button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:59px;border:1px solid #bed5d0;background:#fff;color:var(--ink);font:inherit;font-weight:650;border-radius:12px;cursor:pointer}#cityFilters button.active{background:#087e78;color:white;border-color:#087e78}#cityFilters small{font-size:12px;font-weight:500}.rowlabel{font-size:12px;color:#087e78;font-weight:700}.empty{padding:20px;margin:12px 0}article h3{margin:8px 0}article footer{display:flex;flex-wrap:wrap;gap:12px;align-items:center}#coverage{font-size:13px;color:#48606a}#count{font-weight:650}#sourceWarning.critical{background:#fff0d2;color:#815313;border:1px solid #e7c17e;border-radius:10px;padding:12px;font-weight:650}.tag{display:inline-block;margin:2px 3px 2px 0;padding:3px 8px;border-radius:7px;background:#eef3f7;font-size:12px}.kind{display:inline-block;background:#e6f6f0;color:#09594c;font-weight:650;padding:4px 9px;border-radius:8px}.worker{background:#fff0d8;color:#775015}@media(max-width:560px){#cityFilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#health .source{display:grid;gap:3px;padding:12px 0;border-bottom:1px solid #dce7e9;font-size:14px}
+#health .source:last-child{border:0}#health .source a{font-weight:600}#health .source small{font-size:13px}#health .sources{padding:0;border:0}#health details{padding:12px 15px;box-shadow:none;background:#f7fafb}#health summary{font-weight:600;cursor:pointer}#health .sources:empty,#health details[hidden]{display:none}
+#health #coverage{font-size:14px;color:var(--ink)}#health .source p{margin:0}
 </style>
 <header><b class="logo">Kamu<i>İzle</i></b><small id="stamp">Yükleniyor…</small></header><main>
 <h1>Açık kamu ilanları</h1>
@@ -25,7 +28,9 @@ header{padding-top:24px}b.logo{background:#fff;padding:8px 14px;border-radius:14
 <p id="count" role="status" aria-live="polite"></p>
 <p id="sourceWarning" class="muted"></p>
 <div id="list"></div>
-<details id="health"><summary>Tarama durumu</summary><p id="coverage"></p><p id="warning" class="muted"></p><p class="muted">Kurum erişim sorunları ve okunamayan ekler nedeniyle bazı ilanlar eksik kalabilir. Görev yeri doğrulanamayan ilanlar listelenmez. Başvuru öncesi resmî ilanı ve tüm şartları inceleyin.</p></details>
+<details id="health"><summary>Tarama durumu</summary><p id="coverage"></p><p id="warning" class="muted"></p>
+<details id="rssDetails" hidden><summary id="rssTitle"></summary><div class="sources" id="rssIssues"></div></details>
+<details id="sourceDetails" hidden><summary id="sourceTitle"></summary><div class="sources" id="sourceIssues"></div></details><p class="muted">Kurum erişim sorunları ve okunamayan ekler nedeniyle bazı ilanlar eksik kalabilir. Görev yeri doğrulanamayan ilanlar listelenmez. Başvuru öncesi resmî ilanı ve tüm şartları inceleyin.</p></details>
 </main>
 <script src="data.js"></script>
 <script>
@@ -35,7 +40,7 @@ const low=s=>String(s??'').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀
 const fmt=d=>d?d.split('-').reverse().join('.'):'Belirsiz';
 const dateFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'});
 const clock=(d,c)=>Date.parse(d+'T'+c+(c.length===5?':00':'')+'+03:00');
-const D=window.DATA||null;let chosen='all';
+let D=window.DATA||null;let chosen='all',lastList='';
 function valid(r,today,now){
  if(!cities.some(c=>low(c)===low(r.city))||!['PDR','İdari'].includes(r.kind)||!r.verifiedDates||!r.start||!r.end||r.start>today||r.end<today||r.start>r.end)return false;
  return clock(r.start,r.opening||'00:00')<=now&&(!r.clock||clock(r.end,r.clock)>now)
@@ -43,7 +48,23 @@ function valid(r,today,now){
 function link(url,label){return url&&/^https:\/\//i.test(url)?'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>':''}
 function card(r,stale){
  const worker=r.status==='İşçi / şirket',pending=stale||r.recheckReason;
- return '<article>'+ (pending?'<p><span class="warn">Yeniden doğrulama bekliyor</span></p><p class="muted">Son doğrulama: '+fmt(r.lastVerified||r.seen)+(r.recheckReason?' · '+esc(r.recheckReason):'')+'. Başvurunun halen açık olduğunu resmî kaynaktan kontrol edin.</p>':'') +'<span class="kind">'+(r.kind==='PDR'?'PDR / 4133 kapsamı':'Tüm lisans / 4001 kapsamı')+'</span> <span class="tag '+(worker?'worker':'')+'">'+esc(r.status||'Statü: ilanı incele')+'</span><p class="rowlabel">'+esc(r.city+(r.district?' / '+r.district:''))+'</p><h3>'+esc(r.title)+'</h3><p class="muted">'+esc(r.source)+(r.quota?' · '+esc(r.quota)+' kontenjan':'')+'</p><p><b>Son başvuru:</b> '+fmt(r.end)+' '+esc(r.clock||'(Saat belirtilmemiş)')+'</p><p><b>Mezuniyet:</b> '+esc(r.degree)+'</p>'+(r.score?'<p><b>KPSS:</b> '+esc(r.score)+'</p>':'')+(r.checks?.length?'<p class="muted">İlanda ayrıca kontrol edilecek şartlar: '+esc(r.checks.join(', '))+'</p>':'')+'<footer>'+link(r.url,'Resmî ilan')+(r.apply&&r.apply!==r.url?link(r.apply,'Başvuru'): '')+(r.kariyer&&r.kariyer!==r.apply?link(r.kariyer,'Kariyer Kapısı'):'')+'</footer></article>'
+ return '<article>'+ (pending?'<p><span class="warn">Yeniden doğrulama bekliyor</span></p><p class="muted">Son doğrulama: '+fmt(r.lastVerified||r.seen)+(r.recheckReason?' · '+esc(r.recheckReason):'')+'. Başvurunun halen açık olduğunu resmî kaynaktan kontrol edin.</p>':'') +'<span class="kind">'+(r.kind==='PDR'?'PDR / 4133 kapsamı':'Tüm lisans / 4001 kapsamı')+'</span> <span class="tag '+(worker?'worker':'')+'">'+esc(r.status||'Statü: ilanı incele')+'</span><p class="rowlabel">'+esc(r.city+(r.district?' / '+r.district:''))+'</p><h3>'+esc(r.title)+'</h3><p class="muted">'+esc(r.source)+(r.quota?' · '+esc(r.quota)+' kontenjan':'')+'</p><p><b>Son başvuru:</b> '+fmt(r.end)+' '+esc(r.clock||'(Saat belirtilmemiş)')+(r.clockSource?' · '+esc(r.clockSource):'')+'</p><p><b>Mezuniyet:</b> '+esc(r.degree)+'</p>'+(r.score?'<p><b>KPSS:</b> '+esc(r.score)+'</p>':'')+(r.checks?.length?'<p class="muted">İlanda ayrıca kontrol edilecek şartlar: '+esc(r.checks.join(', '))+'</p>':'')+'<footer>'+link(r.url,'Resmî ilan')+(r.apply&&r.apply!==r.url?link(r.apply,'Başvuru'): '')+(r.kariyer&&r.kariyer!==r.apply?link(r.kariyer,'Kariyer Kapısı'):'')+'</footer></article>'
+}
+function showHealth(){
+ if(!D)return;
+ const issues=Object.entries(D.sources||{}).filter(([n,v])=>n!=='Kariyer Kapısı'&&(v.error||v.miss)).sort(([a],[b])=>a.localeCompare(b,'tr'));
+ const group=(key,label,content)=>{
+  $(key+'Details').hidden=!content.length;
+  $(key+'Title').textContent=label+' ('+content.length+')';
+  $(key+'Issues').innerHTML=content.join('');
+ };
+ const item=(name,url,why)=>'<div class="source">'+(url&&/^https:\/\//i.test(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(name)+' ↗</a>':'<b>'+esc(name)+'</b>')+'<small>'+esc(why)+'</small></div>';
+ group('source','Erişim veya okuma sorunu olan diğer kaynaklar',issues.map(([name,x])=>{
+  const why=[x.error,x.inspected>x.read?(x.inspected-x.read)+' belge okunamadı':'',x.attachmentsOrTables?x.attachmentsOrTables+' ek veya tablo eksik':'',x.uncertain?x.uncertain+' kadronun tarihi veya yeri belirsiz':'',x.cachedCount?x.cachedCount+' bağlantı '+fmt(x.catalogDay)+' tarihli dizinden alındı':''].filter(Boolean);
+  return item(name,x.url,why.join(' · ')||'Düzeltme veya iptal kontrolü gerekiyor');
+ }));
+ const rss=D.sources?.['Kariyer Kapısı'];
+ group('rss','Kariyer Kapısı’nda doğrulanamayan kayıtlar',Object.entries(rss?.reasons||{}).sort((a,b)=>b[1]-a[1]).map(([reason,num])=>item(reason+' · '+num,'',[...new Set((rss.audit||[]).filter(r=>r.reason===reason).map(r=>r.issuer))].join(', '))));
 }
 function draw(){
  const now=Date.now(),today=dateFmt.format(new Date(now)),stale=!D||!Number.isFinite(Date.parse(D.generated))||now-Date.parse(D.generated)>36*36e5;
@@ -53,11 +74,16 @@ function draw(){
  for(const b of document.querySelectorAll('#cityFilters button')){const c=b.dataset.city,rs=c==='all'?all:all.filter(r=>low(r.city)===low(c));b.classList.toggle('active',chosen===c);b.setAttribute('aria-pressed',String(chosen===c));b.querySelector('small').textContent=!D?'—':totals(rs)}
  $('stamp').textContent=D?'v'+D.version+' · '+D.updated:'Tarama verisi yüklenemedi';
  $('count').textContent=!D?'Güncel tarama verisi yok':(chosen==='all'?'Üç il':chosen)+' · '+totals(rows);
- $('list').innerHTML=rows.length?cities.filter(c=>chosen==='all'||c===chosen).map(c=>{const rs=rows.filter(r=>low(r.city)===low(c));return rs.length?'<h2>'+esc(c)+'</h2>'+rs.map(r=>card(r,stale)).join(''):''}).join(''):stale?'<div class="empty">Güncel tarama verisi henüz doğrulanamadı.</div>':'<div class="empty"><b>'+esc(chosen==='all'?'Üç ilde':chosen+' ilinde')+' doğrulanmış açık PDR veya 4001 ilanı bulunamadı.</b><p>Tarama kapsamındaki eksikler nedeniyle daha sonra yeni ilanlar görünebilir.</p></div>';
+ const listHTML=rows.length?cities.filter(c=>chosen==='all'||c===chosen).map(c=>{const rs=rows.filter(r=>low(r.city)===low(c));return rs.length?'<h2>'+esc(c)+'</h2>'+rs.map(r=>card(r,stale)).join(''):''}).join(''):stale?'<div class="empty">Güncel tarama verisi henüz doğrulanamadı.</div>':'<div class="empty"><b>'+esc(chosen==='all'?'Üç ilde':chosen+' ilinde')+' doğrulanmış açık PDR veya 4001 ilanı bulunamadı.</b><p>Tarama kapsamındaki eksikler nedeniyle daha sonra yeni ilanlar görünebilir.</p></div>';
+ if(lastList!==listHTML){$('list').innerHTML=listHTML;lastList=listHTML}
  const rss=D?.sources?.['Kariyer Kapısı'];
  const rg=Object.entries(D?.sources||{}).filter(([n,v])=>n.startsWith('Resmî Gazete ')&&v.url?.endsWith('-4.htm'));
  const cov=D?.coverage||{rssLive:!rss?.error,gazetteAvailable:rg.filter(([n,v])=>!v.error).length,gazetteTotal:rg.length};
  const critical=[];if(!cov.rssLive)critical.push('Kariyer Kapısı güncel listesine erişilemedi');if(cov.gazetteAvailable<cov.gazetteTotal)critical.push('Resmî Gazete: '+cov.gazetteAvailable+'/'+cov.gazetteTotal+' günlük dizin okunabildi');
+ for(const [name,s] of Object.entries(D?.sources||{}))if(name.startsWith('İŞKUR')){
+  const missing=cities.filter(c=>s.cityIndex?.[c]?.state!=='ok');
+  if(missing.length)critical.push(name+' il listesi eksik ('+missing.join(', ')+')');
+ }
  $('coverage').textContent=D?(D.readable||0)+' / '+(D.inspected||0)+' belge okundu. '+Object.keys(D.sources||{}).length+' kaynak kontrol edildi.'+(rss?' Kariyer Kapısı: '+(!cov.rssLive?'eksik erişim; ':'')+(rss.count?(rss.verified||0)+' / '+rss.count+' canlı kayıt doğrulandı':cov.rssLive?'kayıt yok':'canlı kayıt alınamadı')+(rss.cachedCount?' · '+rss.cachedCount+' eski bağlantı yeniden araştırıldı':'')+'.':'')+' Resmî Gazete dizinleri: '+cov.gazetteAvailable+'/'+cov.gazetteTotal+'.':'Tarama verisi yok.';
  const fail=D?Object.values(D.sources||{}).filter(v=>v.error||v.miss).length:0;
  $('sourceWarning').classList.toggle('critical',!!critical.length&&!stale);
@@ -65,7 +91,37 @@ function draw(){
  $('warning').textContent=(D?.scopeNote?D.scopeNote+' ':'')+(fail?fail+' kaynakta erişim veya okuma eksikliği bildirildi.':'')+(stale?' Güncel veri bekleniyor.':'');
 }
 document.querySelectorAll('#cityFilters button').forEach(b=>b.addEventListener('click',()=>{chosen=b.dataset.city;draw()}));
-draw();setInterval(draw,30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+// Recheck the local snapshot on long-lived tabs. No third-party requests.
+let checked=Date.now(),refreshing=false;
+async function refresh(){
+ if(document.hidden||refreshing||Date.now()-checked<(D?900000:60000)||location.protocol==='file:')return;
+ refreshing=true;checked=Date.now();
+ try{
+  const response=await fetch('data.js',{cache:'no-cache',signal:AbortSignal.timeout(12000)});
+  if(!response.ok)return;
+  const raw=await response.text();
+  if(!raw.startsWith('window.DATA='))return;
+  const next=JSON.parse(raw.slice(12));
+  if(next.version!==9||!Array.isArray(next.rows)||!next.sources||!Number.isFinite(Date.parse(next.generated))||Date.parse(next.generated)>Date.now()+120000)return;
+  if(D&&Date.parse(next.generated)<=Date.parse(D.generated))return;
+  D=next;showHealth();draw();schedule();
+ }catch{}finally{refreshing=false}
+}
+showHealth();draw();
+let timer;
+function schedule(){
+ clearTimeout(timer);
+ if(document.hidden)return;
+ if(!D){timer=setTimeout(()=>{refresh();schedule()},61000);return;}
+ const now=Date.now();
+ const times=[Date.parse(D.generated)+36*36e5+1];
+ for(const r of [...(D.rows||[]),...(D.timed?.rows||[]),...(D.pending||[])]){
+  times.push(clock(r.start,r.opening||'00:00'),clock(r.end,r.clock||'00:00'),clock(r.end,'00:00')+86400000);
+ }
+ const next=Math.min(now+60000,...times.filter(t=>Number.isFinite(t)&&t>now));
+ timer=setTimeout(()=>{draw();schedule();refresh()},next-now+20);
+}
+schedule();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw();schedule();refresh()});
 </script></html>
 
