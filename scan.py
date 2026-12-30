@@ -308,7 +308,7 @@ def regulation_url(u):
  return bool(re.search(REGULATION,norm(urlparse(u).path)))
 def recruitment_title(t):
  n=norm(t)
- return bool(re.search(VACANCY+r'|(?:psikolojik danisman|rehber ogretmen|egitici|egitmen|pdr uzmani|buro personeli|bilgisayar isletmeni|vhki|zabit kati[bp]i) (?:alinacak|alinacaktir|araniyor|ilan[i]?|istihdami)|personeli alinacag|personel alinacag|basvuruya acil|personel alimi|personel temin|memur alinacag',n) and not re.search(NONJOB+r'|sikca sorulan sorular|eski donem sinav sorulari|sozlesme yapmaya hak|yedek (?:liste|sira)|yedeklerden|hak kazanan|kura cekimi|basvuru sonuclari|yerlestirme sonucu',n))
+ return bool(re.search(VACANCY+r'|(?:psikolog|avukat|mutercim|teknisyen[i]?|tekniker[i]?|psikolojik danisman|rehber ogretmen|egitici|egitmen|pdr uzmani|buro personeli|bilgisayar isletmeni|vhki|zabit kati[bp]i) (?:alim[i]?|alinacak|alinacaktir|araniyor|ilan[i]?|istihdami)|personeli alinacag|personel alinacag|basvuruya acil|personel alimi|personel temin|memur alinacag',n) and not re.search(NONJOB+r'|sikca sorulan sorular|eski donem sinav sorulari|sozlesme yapmaya hak|yedek (?:liste|sira)|yedeklerden|hak kazanan|kura cekimi|basvuru sonuclari|yerlestirme sonucu',n))
 def change_title(t):
  return bool(re.search(CHANGE,norm(t)))
 def generic_links(a,u):

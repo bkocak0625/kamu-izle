@@ -84,6 +84,9 @@ def period(body):
    v=date(m[1]);c=time_after(s[m.end():])
    if is_end:add('',v,'',c)
    else:add(v,'',c)
+ # The application label can follow both clocks in a ministry notice.
+ for m in re.finditer(r'('+D+r')\s+tarihinde saat\s+('+TIME+r")\s*'?(?:da|de|ta|te)\s+baslayip\s+("+D+r")\s+tarihinde saat\s+("+TIME+r")\s*'?(?:da|de|ta|te)\s+sona erecek basvuru suresi",s):
+  add(date(m[1]),date(m[3]),m[2].replace('.',':').zfill(5),m[4].replace('.',':').zfill(5))
  # Application windows where the label follows the dates.
  for m in re.finditer(r'('+D+r')\s*(?:-|ile|ila)\s*('+D+r')\s+tarihleri arasinda\s+(?:elektronik (?:olarak|ortamda) )?(?:basvuru(?:lar)? (?:yapil|alin)|muracaat edil)',s):
   add(date(m[1]),date(m[2]))
